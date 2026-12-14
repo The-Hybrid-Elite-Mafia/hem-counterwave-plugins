@@ -7,15 +7,35 @@ Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved
 
 ## The plugins
 
-| # | Plugin | Kind | Status |
-|---|--------|------|--------|
-| 1 | **HEM CounterWave Render** | Offline clip restoration: capture, ANALYZE, approve, RENDER | Built and verified (see below) |
-| 2 | HEM Sibilance Zero | Real-time | Next |
-| 3 | HEM Hum Null | Real-time | Planned |
-| 4 | HEM Resonance Guard | Real-time | Planned |
-| 5 | HEM Haze Clean | Real-time | Planned |
-| 6 | HEM Declip Live | Real-time, low latency | Planned |
-| 7 | HEM Analysis Meters | Read-only meters | Planned |
+| # | Plugin | Kind | Latency (48 kHz) | Status |
+|---|--------|------|------------------|--------|
+| 1 | **HEM CounterWave Render** | Offline clip restoration: capture, ANALYZE, approve, RENDER | 0 (renders the captured clip) | Built and verified |
+| 2 | **HEM Sibilance Zero** | Real-time de-esser (app stage 3) | 53-107 ms (LOOKAHEAD knob) | Built and verified |
+| 3 | **HEM Hum Null** | Real-time hum and whine remover | 0 | Built and verified |
+| 4 | **HEM Resonance Guard** | Real-time resonance / whistle tamer (app stage 4) | 107 ms (FAST) / 171 ms | Built and verified |
+| 5 | **HEM Haze Clean** | Real-time haze and shimmer remover (app stage 2) | 149 ms | Built and verified |
+| 6 | **HEM Declip Live** | Real-time, low-latency clip repair (app stage 5b) | 12.7 ms | Built and verified |
+| 7 | **HEM Analysis Meters** | Read-only: Artifact Map, Musical DNA, Correction Budget, loudness | 0 | Built and verified |
+
+Every plugin loads dead flat: the default output is the input (delayed by the reported latency), bit for bit, and so
+are BYPASS and 0 % / MIX 0. Nothing allocates, locks or touches files on the audio thread.
+
+## HEM Analysis Meters: how to use it
+
+Put it last on the cleaned track. For the DNA verdict, the Correction Budget and the residual, send the **untouched
+original** (the same audio before the cleaning chain) to its side-chain input, named "Original (side-chain)".
+Without it the panel still shows the map, loudness, peak, crest and the DNA summary of the track.
+
+- **ARTIFACT MAP**: the last 8 s as a time x frequency map; amber marks = clicks the app's song analyser found, red =
+  hard-clipped runs the app's declip detector found. DISPLAY MODE up = each band's average and maximum.
+- **MUSICAL DNA**: long-term spectra (cyan = this track, amber = original, grey = residual), DNA WEIGHTING changes only
+  how they are drawn (A, C, FLAT, MUSICAL = +3 dB per octave). Text lines = the app's DNA and Budget verdicts.
+- **Needles**: left = METER SCALE (VU, LUFS, PEAK, K-14) over the TIME WINDOW (3 s, 1 s, since RESET, 400 ms);
+  right = crest (peak minus RMS over 3 s).
+- **CORRECTION BUDGET & METERS**: input peak / RMS, the budget's worst item (100 % line), residual vs the original.
+  BUDGET TARGET sets the tonal-balance item's limit (app Normal = 1.0 dB). DNA USED = worst DNA check as a share of its limit.
+- **REF TONE BALANCE** crossfades what you hear toward the original (100 % = the original, bit for bit); **MONITOR**
+  plays only the residual; **RESET MAX / HOLD** clears peak hold, integrated loudness and the analysis.
 
 ## HEM CounterWave Render: how to use it
 
@@ -52,13 +72,19 @@ reopening). ARA2 is not built yet; capture-then-render works in every host.
 
 ## Verification (run on every build)
 
-- `hem_plugin_tests`: the plugin core gives **bit-identical** output to the app engine (`continuum::analyze` + `approve`
-  + `execute`) on the same clip; pass-through is bit-identical in every state; the audio-thread calls make zero heap
-  allocations; capture stops on transport jumps.
-- `render_plugin_tests`: drives the real VST3 processor like a DAW. Default load and bypass are bit-identical; the full
-  workflow through host parameters reproduces the app engine exactly; each module knob reaches its own engine and only
-  that engine; OUTPUT GAIN and MONITOR are exact.
-- Steinberg VST3 validator, extensive mode.
+Each plugin has a core test (the live engine against the app engine on the CounterWave lab material) and a plugin test
+(the real VST3 processor driven like a DAW: every control is sent as a host parameter and must reach the engine), plus
+the Steinberg VST3 validator in extensive mode. Linux and Windows (MSVC, GitHub Actions) both run all of them.
+
+| Plugin | App engine | Path | Measured, app vs plugin | Verdict |
+|---|---|---|---|---|
+| Render | Continuum analyze + approve + execute | Offline render | Bit-identical to the app; lab song SDR 24.1 -> 24.8 dB | Same as the app |
+| Sibilance Zero | Stage 3 sibilance | Streaming STFT | Burst error reduced 0.60 dB app / 0.60 dB plugin; clean material untouched (-300 dB) | Matches |
+| Hum Null | Hum Null | Zero-latency tracking notches | Hum left after 10 s at -35 dB: voice -15.5 app / -14.9 plugin, mix -11.3 / -8.7; at -22 dB up to 9 dB less removed than the app | Works, weaker than the app on loud hum |
+| Resonance Guard | Stage 4 resonance | Streaming STFT | Whistle removed 2.9/2.9 dB (Gentle), 5.4/5.4 dB (Deep); voice Deep 9.0 app / 8.6 plugin (budget) | Matches |
+| Haze Clean | Stage 2 shimmer / haze | Streaming STFT | Voice 2.41/2.42 dB (Gentle), 4.57/4.59 dB (Deep) | Matches |
+| Declip Live | Stage 5b declip runs (LSAR) | Low-latency block repair | 0 differing samples on 6 lab cases; voice -6 dB SDR 11.6 -> 14.2 dB | Same as the app's stage; A-SPADE (Render) is 3-4 dB better |
+| Analysis Meters | SongAnalyzer, declip detector, Musical DNA, Correction Budget, BS.1770 | Analysis (worker thread) | Integrated loudness identical; clicks 36/36, clip runs 523/523, DNA and budget values identical | Same as the app |
 
 ## Building
 
@@ -69,7 +95,8 @@ cmake -S . -B build
 cmake --build build --config Release
 ```
 
-`tools/make_render_assets.py` rebuilds the faceplate resources from `art/faceplates` (Steve's art).
+`tools/make_<plugin>_assets.py` rebuild each faceplate's resources from `art/faceplates` (Steve's art);
+`tools/<plugin>_editor_shot.cpp` draw the real editor offscreen to a PNG on Linux.
 `engine_kit/` is a read-only copy of the CounterWave engines (commit 959786ce, v1.1.1).
 
 ## Licence notes before anything is sold

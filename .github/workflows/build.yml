@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Commit the Windows zip to installers/<version>/ on main"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,8 +19,12 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 120
+    permissions:
+      contents: write   # only used by the publish step (manual run with publish = true)
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up the MSVC x64 command line
         uses: ilammy/msvc-dev-cmd@v1
         with:
@@ -51,6 +60,24 @@ jobs:
         with:
           name: HEM_CounterWave_Plugins_win64
           path: HEM_CounterWave_Plugins_win64.zip
+      - name: Publish the zip to installers/<version>/ (manual run with publish = true, after every test passed)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $h = Get-Content shared\common\version.h -Raw
+          $v = "{0}.{1}.{2}" -f ([regex]::Match($h, 'MAJOR_VERSION_INT (\d+)').Groups[1].Value), ([regex]::Match($h, 'SUB_VERSION_INT (\d+)').Groups[1].Value), ([regex]::Match($h, 'RELEASE_NUMBER_INT (\d+)').Groups[1].Value)
+          $d = "installers\$v"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item HEM_CounterWave_Plugins_win64.zip $d\
+          $sum = (Get-FileHash "$d\HEM_CounterWave_Plugins_win64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$sum  HEM_CounterWave_Plugins_win64.zip" | Out-File -Encoding ascii "$d\SHA256SUMS.txt"
+          "Built by GitHub Actions run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA (MSVC x64, all tests and the VST3 validator passed)." | Out-File -Encoding ascii "$d\BUILD_INFO.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add $d
+          git commit -m "Windows installer $v from $($env:GITHUB_SHA.Substring(0,7)) [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
 
   linux:
     runs-on: ubuntu-24.04
