@@ -99,7 +99,9 @@ cmake --build build --config Release
 `tools/<plugin>_editor_shot.cpp` draw the real editor offscreen to a PNG on Linux.
 `engine_kit/` is a read-only copy of the CounterWave engines (commit 959786ce, v1.1.1).
 
-## Licence notes before anything is sold
+## Licence notes
+
+These plugins are free for everyone; Steve does not sell them. Neither item below is in them.
 
 - The forward/backward AR gap method relates to patent US 5,673,210 (Etter). It is not the default and these plugins do not enable it.
 - The AI Rebuild models were trained on non-commercial MoisesDB data. AI Rebuild is not in these plugins.
