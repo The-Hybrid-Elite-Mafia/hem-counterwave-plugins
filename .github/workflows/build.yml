@@ -1,0 +1,63 @@
+# HEM CounterWave Plugins - Windows x64 VST3 build + verification (and a Linux test run).
+# Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (MSVC 2022, x64, AVX2)
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DHEM_ENABLE_AVX2=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel --target HEM_CounterWave_Render hem_plugin_tests render_plugin_tests validator HEM_CounterWave_Render_Tool
+      - name: Core tests (app engine vs plugin core, bit identity, real-time safety)
+        run: build\Release\hem_plugin_tests.exe
+      - name: Host simulation tests (every control wired)
+        run: build\bin\Release\render_plugin_tests.exe
+      - name: Steinberg VST3 validator
+        shell: pwsh
+        run: |
+          $v = Get-ChildItem -Recurse -Filter validator.exe build | Select-Object -First 1
+          $p = Get-ChildItem -Recurse -Directory -Filter "HEM CounterWave Render.vst3" build | Select-Object -First 1
+          & $v.FullName -e $p.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $p = Get-ChildItem -Recurse -Directory -Filter "HEM CounterWave Render.vst3" build | Select-Object -First 1
+          Copy-Item -Recurse $p.FullName "dist\HEM CounterWave Render.vst3"
+          $t = Get-ChildItem -Recurse -Filter HEM_CounterWave_Render_Tool.exe build | Select-Object -First 1
+          Copy-Item $t.FullName dist\
+          Compress-Archive -Path dist\* -DestinationPath HEM_CounterWave_Render_win64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HEM_CounterWave_Render_win64
+          path: HEM_CounterWave_Render_win64.zip
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build libx11-xcb-dev libxcb-util-dev libxcb-cursor-dev libxcb-xkb-dev libxcb-keysyms1-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libcairo2-dev libgtkmm-3.0-dev libfreetype6-dev libpango1.0-dev
+      - name: Configure
+        run: cmake -S . -B build -G Ninja
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Tests
+        run: ctest --test-dir build --output-on-failure --timeout 3000
