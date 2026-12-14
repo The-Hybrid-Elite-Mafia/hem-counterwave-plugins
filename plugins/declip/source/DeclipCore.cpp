@@ -82,6 +82,7 @@ void DeclipCore::reset() noexcept {
     runsPerSec_.store(0.0f);
     runsTotal_.store(0);
     scopeValid_ = false;
+    scopePending_ = false;
     lastScope_ = 0;
 }
 
@@ -358,22 +359,31 @@ void DeclipCore::repair(Chan& c, const Run& r, const Settings& s) noexcept {
     repPk_ = std::max(repPk_, r.level > 0.0 ? top / r.level : 1.0);
     ++runsNow_;
     runsTotal_.fetch_add(1, std::memory_order_relaxed);
-    // scope: at most ten pictures a second, centred on the run
-    if (!scopeValid_ || r.start >= lastScope_ + static_cast<std::uint64_t>(0.1 * fs_)) {
+    // scope: at most ten pictures a second, centred on the run; taken once every run in the picture is repaired
+    if (!scopePending_ && (!scopeValid_ || r.start >= lastScope_ + static_cast<std::uint64_t>(0.1 * fs_))) {
         lastScope_ = r.start;
         const std::uint64_t centre = r.start + r.length / 2;
-        const std::uint64_t from = centre >= kScopeLen / 2 ? centre - kScopeLen / 2 : 0;
-        scopeSeq_.fetch_add(1, std::memory_order_acq_rel);
-        for (int k = 0; k < kScopeLen; ++k) {
-            const std::size_t i = idx(from + static_cast<std::uint64_t>(k));
-            scopeIn_[static_cast<std::size_t>(k)] = static_cast<float>(c.orig[i]);
-            scopeOut_[static_cast<std::size_t>(k)] = static_cast<float>(c.rep[i]);
-        }
-        scopeLevel_ = static_cast<float>(r.sign * r.level);
-        scopeThr_ = static_cast<float>(r.sign * r.threshold);
-        scopeSeq_.fetch_add(1, std::memory_order_release);
-        scopeValid_ = true;
+        scopeFrom_ = centre >= kScopeLen / 2 ? centre - kScopeLen / 2 : 0;
+        scopeChan_ = static_cast<int>(&c - chans_.data());
+        scopePendLevel_ = static_cast<float>(r.sign * r.level);
+        scopePendThr_ = static_cast<float>(r.sign * r.threshold);
+        scopePending_ = true;
     }
+}
+
+void DeclipCore::captureScope() noexcept {
+    const Chan& c = chans_[static_cast<std::size_t>(scopeChan_)];
+    scopeSeq_.fetch_add(1, std::memory_order_acq_rel);
+    for (int k = 0; k < kScopeLen; ++k) {
+        const std::size_t i = idx(scopeFrom_ + static_cast<std::uint64_t>(k));
+        scopeIn_[static_cast<std::size_t>(k)] = static_cast<float>(c.orig[i]);
+        scopeOut_[static_cast<std::size_t>(k)] = static_cast<float>(c.rep[i]);
+    }
+    scopeLevel_ = scopePendLevel_;
+    scopeThr_ = scopePendThr_;
+    scopeSeq_.fetch_add(1, std::memory_order_release);
+    scopeValid_ = true;
+    scopePending_ = false;
 }
 
 bool DeclipCore::readScope(std::array<float, kScopeLen>& input, std::array<float, kScopeLen>& output, float& level,
@@ -422,6 +432,8 @@ void DeclipCore::process(const float* const* in, float* const* out, int channels
                 --c.qCount;
             }
         }
+        // every run starting inside the pictured window has been repaired once the window's end is latency_ samples old
+        if (scopePending_ && n >= scopeFrom_ + static_cast<std::uint64_t>(kScopeLen) + latency_) captureScope();
         // output the sample that entered latency_ samples ago
         const std::size_t o = idx(n - static_cast<std::uint64_t>(latency_));
         const bool primed = n >= latency_;

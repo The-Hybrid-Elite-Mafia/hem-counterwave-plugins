@@ -1,0 +1,39 @@
+// HEM Declip Live - VST3 edit controller.
+// Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#pragma once
+
+#include "DeclipIds.h"
+
+#include "public.sdk/source/vst/vsteditcontroller.h"
+
+#include <array>
+#include <functional>
+
+namespace hem::declip {
+
+// What the processor last reported for the screen (UI thread).
+struct DisplayData {
+    std::array<float, DeclipCore::kScopeLen> scopeIn{}, scopeOut{};
+    double level = 0.0, threshold = 0.0;          // signed (the run's polarity)
+    double latencySamples = 0.0, sampleRate = 48000.0, clipLevelDb = -120.0, runsPerSec = 0.0;
+    bool scopeValid = false;
+    bool valid = false;
+};
+
+class DeclipController final : public Steinberg::Vst::EditControllerEx1 {
+public:
+    static Steinberg::FUnknown* createInstance(void*) { return static_cast<Steinberg::Vst::IEditController*>(new DeclipController()); }
+
+    Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown* context) override;
+    Steinberg::tresult PLUGIN_API setComponentState(Steinberg::IBStream* state) override;
+    Steinberg::IPlugView* PLUGIN_API createView(Steinberg::FIDString name) override;
+    Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
+
+    void requestDisplay();
+    const DisplayData& display() const noexcept { return disp_; }
+
+private:
+    DisplayData disp_;
+};
+
+} // namespace hem::declip

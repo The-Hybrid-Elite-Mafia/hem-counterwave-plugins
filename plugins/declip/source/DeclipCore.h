@@ -123,6 +123,12 @@ private:
     float scopeLevel_ = 0.0f, scopeThr_ = 0.0f;
     std::uint64_t lastScope_ = 0;
     bool scopeValid_ = false;
+    // a repaired run waiting to be pictured once every run around it has been repaired too
+    bool scopePending_ = false;
+    std::uint64_t scopeFrom_ = 0;
+    int scopeChan_ = 0;
+    float scopePendLevel_ = 0.0f, scopePendThr_ = 0.0f;
+    void captureScope() noexcept;
 };
 
 } // namespace hem::declip

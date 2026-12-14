@@ -208,6 +208,7 @@ if(HEM_BUILD_PLUGINS)
   add_subdirectory(plugins/humnull)
   add_subdirectory(plugins/resonance)
   add_subdirectory(plugins/haze)
+  add_subdirectory(plugins/declip)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)
