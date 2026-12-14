@@ -148,6 +148,20 @@ target_include_directories(sibilance_core_tests PRIVATE tests)
 target_compile_options(sibilance_core_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME sibilance_core_tests COMMAND sibilance_core_tests)
 
+add_library(hem_resonance_core STATIC plugins/resonance/source/ResonanceCore.cpp)
+target_include_directories(hem_resonance_core PUBLIC plugins/resonance/source)
+target_link_libraries(hem_resonance_core PUBLIC hem_rt)
+target_compile_options(hem_resonance_core PRIVATE ${HEM_WARNINGS})
+
+add_executable(resonance_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_resonance_core.cpp)
+target_link_libraries(resonance_core_tests PRIVATE hem_resonance_core cw_engines)
+target_include_directories(resonance_core_tests PRIVATE tests)
+target_compile_options(resonance_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME resonance_core_tests COMMAND resonance_core_tests)
+
 add_executable(hum_core_tests
   ${CW_DIR}/tests/TestMain.cpp
   tests/AllocCounter.cpp
@@ -164,10 +178,11 @@ if(HEM_BUILD_PLUGINS)
   add_subdirectory(plugins/render)
   add_subdirectory(plugins/sibilance)
   add_subdirectory(plugins/humnull)
+  add_subdirectory(plugins/resonance)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)
-foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core)
+foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core)
   if(TARGET ${t})
     target_compile_options(${t} PRIVATE ${HEM_ARCH_FLAGS})
   endif()
