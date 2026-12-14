@@ -28,15 +28,15 @@ jobs:
         shell: pwsh
         run: |
           $v = Get-ChildItem -Recurse -Filter validator.exe build | Select-Object -First 1
-          $p = Get-ChildItem -Recurse -Directory -Filter "HEM CounterWave Render.vst3" build | Select-Object -First 1
+          $p = Get-ChildItem -Recurse -Directory -Filter "HEM_CounterWave_Render.vst3" build | Select-Object -First 1
           & $v.FullName -e $p.FullName
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          $p = Get-ChildItem -Recurse -Directory -Filter "HEM CounterWave Render.vst3" build | Select-Object -First 1
-          Copy-Item -Recurse $p.FullName "dist\HEM CounterWave Render.vst3"
+          $p = Get-ChildItem -Recurse -Directory -Filter "HEM_CounterWave_Render.vst3" build | Select-Object -First 1
+          Copy-Item -Recurse $p.FullName "dist\HEM_CounterWave_Render.vst3"
           $t = Get-ChildItem -Recurse -Filter HEM_CounterWave_Render_Tool.exe build | Select-Object -First 1
           Copy-Item $t.FullName dist\
           Compress-Archive -Path dist\* -DestinationPath HEM_CounterWave_Render_win64.zip
