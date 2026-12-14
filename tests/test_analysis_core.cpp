@@ -253,3 +253,31 @@ TEST(analysis_reset_and_cpu) {
     INFO("after RESET + 1 s: %.2f s measured", L.seconds);
     CHECK(std::abs(L.seconds - 1.0) < 0.01);
 }
+
+TEST(analysis_meter_scale_and_time_window_readings) {
+    // a steady 1 kHz sine at -20 dBFS peak (RMS -23.01 dBFS): every METER SCALE x TIME WINDOW reading is predictable
+    const double amp = std::pow(10.0, -20.0 / 20.0);
+    cw::AudioBuffer x(2, static_cast<std::size_t>(4.0 * kFs), kFs);
+    for (int c = 0; c < 2; ++c)
+        for (std::size_t i = 0; i < x.frames(); ++i)
+            x.channel(c)[i] = static_cast<double>(static_cast<float>(amp * std::sin(2.0 * 3.14159265358979323846 * 1000.0 * static_cast<double>(i) / kFs)));
+    AnalysisCore core;
+    core.prepare(kFs, 2);
+    (void)stream(core, x, nullptr, Settings{});
+    const auto L = core.live();
+    const double rmsDb = -20.0 - 10.0 * std::log10(2.0);
+    for (int w = 0; w < 4; ++w) {
+        const auto tw = static_cast<TimeWindow>(w);
+        const auto vu = reading(L, MeterScale::Vu, tw), k14 = reading(L, MeterScale::K14, tw), pk = reading(L, MeterScale::Peak, tw);
+        const auto lu = reading(L, MeterScale::Lufs, tw);
+        INFO("window %d: VU %.3f  K-14 %.3f  PEAK %.3f dBFS  LUFS %.3f", w, vu.value, k14.value, pk.value, lu.value);
+        CHECK(std::abs(vu.value - (rmsDb + 18.0)) < 0.02);
+        CHECK(std::abs(k14.value - (rmsDb + 14.0)) < 0.02);
+        CHECK(pk.value <= -20.0 + 1e-3 && pk.value > -20.05);
+        CHECK(std::abs(lu.value + 20.0) < 0.1); // BS.1770: -23.01 dB RMS + 3.01 (two channels) - 0.691 + 0.69 (K gain at 1 kHz)
+    }
+    CHECK(reading(L, MeterScale::Lufs, TimeWindow::Integrated).value == L.integratedLufs);
+    CHECK(reading(L, MeterScale::Lufs, TimeWindow::Momentary).value == L.momentaryLufs);
+    CHECK(reading(L, MeterScale::Lufs, TimeWindow::Fast).value == L.fastLufs);
+    CHECK(reading(L, MeterScale::Lufs, TimeWindow::Slow).value == L.shortLufs);
+}

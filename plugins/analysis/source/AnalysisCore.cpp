@@ -122,7 +122,7 @@ void AnalysisCore::process(const float* const* in, int inChannels, const float* 
         }
     }
     for (int c = C; c < outChannels; ++c) std::fill(out[c], out[c] + frames, 0.0f);
-    if (bypass) return;
+    if (bypass || bins_.empty()) return; // bypassed, or prepare() not called yet: nothing is measured
     if (resetRequested_.exchange(false, std::memory_order_acq_rel)) applyReset();
 
     // ---- measurement (on the input, i.e. what arrives from the chain)
@@ -235,7 +235,43 @@ Live AnalysisCore::live() const {
     for (std::size_t i = k - std::min({k, cap, std::size_t{30}}); i < k; ++i) pk30 = std::max(pk30, peakBins_[i % cap]);
     const double rms30 = meanOf(rmsBins_, 30);
     L.crestDb = (pk30 > 1e-6 && rms30 > 1e-12) ? 20.0 * std::log10(pk30) - 10.0 * std::log10(rms30) : 0.0;
+    // per TIME WINDOW: SLOW 30 bins, FAST 10, INTEGRATED all since RESET, MOMENTARY 4
+    const std::size_t winBins[4] = {30, 10, std::max<std::size_t>(1, std::min(k, cap)), 4};
+    for (int w = 0; w < 4; ++w) {
+        const std::size_t m = std::min({winBins[w], k, cap});
+        if (m == 0) continue;
+        double s = 0.0, pk = 0.0;
+        for (std::size_t i = k - m; i < k; ++i) {
+            s += rmsBins_[i % cap];
+            pk = std::max(pk, peakBins_[i % cap]);
+        }
+        s /= static_cast<double>(m);
+        L.rmsWinDb[static_cast<std::size_t>(w)] = s > 1e-12 ? std::max(-120.0, 10.0 * std::log10(s)) : -120.0;
+        L.peakWinDb[static_cast<std::size_t>(w)] = pk > 1e-6 ? std::max(-120.0, 20.0 * std::log10(pk)) : -120.0;
+    }
     return L;
+}
+
+Reading reading(const Live& L, MeterScale scale, TimeWindow window) noexcept {
+    const auto w = static_cast<std::size_t>(window);
+    Reading r;
+    switch (scale) {
+    case MeterScale::Vu:
+        r = {L.rmsWinDb[w] + 18.0, -20.0, 3.0, "VU"};
+        break;
+    case MeterScale::Lufs: {
+        const double v[4] = {L.shortLufs, L.fastLufs, L.integratedLufs, L.momentaryLufs};
+        r = {v[w], -40.0, 0.0, "LUFS"};
+        break;
+    }
+    case MeterScale::Peak:
+        r = {L.peakWinDb[w], -40.0, 3.0, "dBFS"};
+        break;
+    case MeterScale::K14:
+        r = {L.rmsWinDb[w] + 14.0, -20.0, 4.0, "K-14"};
+        break;
+    }
+    return r;
 }
 
 Snapshot AnalysisCore::snapshot() const {

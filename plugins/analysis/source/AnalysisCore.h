@@ -48,7 +48,21 @@ struct Live {
     double residualDb = -120.0;                          // residual RMS re the original's RMS, 300 ms (needs the original)
     bool original = false;                               // a non-silent side-chain is connected
     double seconds = 0.0;                                // audio measured since RESET
+    // unweighted RMS (channel average) and sample peak over each TIME WINDOW, indexed by TimeWindow:
+    // SLOW 3 s, FAST 1 s, INTEGRATED = everything since RESET, MOMENTARY 400 ms (dBFS)
+    std::array<double, 4> rmsWinDb{-120.0, -120.0, -120.0, -120.0};
+    std::array<double, 4> peakWinDb{-120.0, -120.0, -120.0, -120.0};
 };
+
+// The value METER SCALE x TIME WINDOW selects, in the scale's own unit:
+//   VU    = RMS + 18 dB (0 VU = -18 dBFS RMS), LUFS = BS.1770 loudness (momentary / 1 s / short-term / integrated),
+//   PEAK  = sample peak dBFS, K-14 = RMS + 14 dB (0 = -14 dBFS RMS)
+struct Reading {
+    double value = 0.0;
+    double lo = 0.0, hi = 0.0; // needle range
+    const char* unit = "";
+};
+Reading reading(const Live& L, MeterScale scale, TimeWindow window) noexcept;
 
 struct Snapshot {
     bool valid = false;
