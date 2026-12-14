@@ -19,7 +19,7 @@ jobs:
       - name: Configure (newest Visual Studio on the runner, x64, AVX2)
         run: cmake -S . -B build -A x64 -DHEM_ENABLE_AVX2=ON
       - name: Build
-        run: cmake --build build --config Release --parallel --target HEM_CounterWave_Render hem_plugin_tests render_plugin_tests validator HEM_CounterWave_Render_Tool
+        run: cmake --build build --config Release --parallel --target HEM_CounterWave_Render hem_plugin_tests render_plugin_tests validator hem_render_tool
       - name: Core tests (app engine vs plugin core, bit identity, real-time safety)
         run: build\Release\hem_plugin_tests.exe
       - name: Host simulation tests (every control wired)
@@ -56,8 +56,8 @@ jobs:
           sudo apt-get install -y -q ninja-build libx11-xcb-dev libxcb-util-dev libxcb-cursor-dev libxcb-xkb-dev libxcb-keysyms1-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libcairo2-dev libgtkmm-3.0-dev libfreetype6-dev libpango1.0-dev
       - name: Configure
-        run: cmake -S . -B build -G Ninja
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel && cmake --build build --target validator
       - name: Tests
         run: ctest --test-dir build --output-on-failure --timeout 3000
