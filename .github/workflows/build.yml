@@ -50,8 +50,11 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           foreach ($n in "HEM_CounterWave_Render", "HEM_Sibilance_Zero", "HEM_Hum_Null", "HEM_Resonance_Guard", "HEM_Haze_Clean", "HEM_Declip_Live", "HEM_Analysis_Meters") {
-            $p = Get-ChildItem -Directory "build\VST3\Release\$n.vst3"
-            Copy-Item -Recurse $p.FullName "dist\$n.vst3"
+            Copy-Item -Recurse "build\VST3\Release\$n.vst3" "dist\$n.vst3"
+            # a VST3 bundle must be <name>.vst3\Contents\x86_64-win\<name>.vst3 or hosts will not load it
+            foreach ($f in "Contents\x86_64-win\$n.vst3", "Contents\Resources\moduleinfo.json") {
+              if (-not (Test-Path "dist\$n.vst3\$f")) { throw "bundle layout wrong: dist\$n.vst3\$f missing" }
+            }
           }
           $t = Get-ChildItem -Recurse -Filter HEM_CounterWave_Render_Tool.exe build | Select-Object -First 1
           Copy-Item $t.FullName dist\
