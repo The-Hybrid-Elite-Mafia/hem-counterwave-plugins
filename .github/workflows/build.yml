@@ -20,19 +20,19 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
-      - name: Configure (MSVC x64, Ninja, AVX2)
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DHEM_ENABLE_AVX2=ON
+      - name: Configure (MSVC x64, Ninja, AVX2, Release with debug symbols for crash stacks)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHEM_ENABLE_AVX2=ON "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF"
       - name: Build
         run: cmake --build build --parallel --target HEM_CounterWave_Render HEM_Sibilance_Zero hem_plugin_tests render_plugin_tests sibilance_core_tests sibilance_plugin_tests validator hem_render_tool
       - name: Tests (app engine vs plugin, bit identity, real-time safety, every control wired, VST3 validator)
-        run: ctest --test-dir build -C RelWithDebInfo --output-on-failure --timeout 3000
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 3000
       - name: Crash stack (only when a test failed)
         if: failure()
         shell: pwsh
         run: |
           $cdb = Get-ChildItem -Recurse -Filter cdb.exe "C:\Program Files (x86)\Windows Kits\10\Debuggers" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
           $v = Get-ChildItem -Recurse -Filter validator.exe build | Select-Object -First 1
-          foreach ($b in Get-ChildItem -Directory build\VST3\RelWithDebInfo\*.vst3) {
+          foreach ($b in Get-ChildItem -Directory build\VST3\Release\*.vst3) {
             Write-Host "=== $($b.Name)"
             & $cdb.FullName -G -c ".symfix+; .sympath+ build; g; .lines -e; kb 40; q" $v.FullName -e $b.FullName 2>&1 | Select-Object -Last 80
           }
@@ -41,7 +41,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           foreach ($n in "HEM_CounterWave_Render", "HEM_Sibilance_Zero") {
-            $p = Get-ChildItem -Directory "build\VST3\RelWithDebInfo\$n.vst3"
+            $p = Get-ChildItem -Directory "build\VST3\Release\$n.vst3"
             Copy-Item -Recurse $p.FullName "dist\$n.vst3"
           }
           $t = Get-ChildItem -Recurse -Filter HEM_CounterWave_Render_Tool.exe build | Select-Object -First 1
