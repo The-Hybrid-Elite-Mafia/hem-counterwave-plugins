@@ -162,6 +162,20 @@ target_include_directories(resonance_core_tests PRIVATE tests)
 target_compile_options(resonance_core_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME resonance_core_tests COMMAND resonance_core_tests)
 
+add_library(hem_haze_core STATIC plugins/haze/source/HazeCore.cpp)
+target_include_directories(hem_haze_core PUBLIC plugins/haze/source)
+target_link_libraries(hem_haze_core PUBLIC hem_rt)
+target_compile_options(hem_haze_core PRIVATE ${HEM_WARNINGS})
+
+add_executable(haze_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_haze_core.cpp)
+target_link_libraries(haze_core_tests PRIVATE hem_haze_core cw_engines)
+target_include_directories(haze_core_tests PRIVATE tests)
+target_compile_options(haze_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME haze_core_tests COMMAND haze_core_tests)
+
 add_executable(hum_core_tests
   ${CW_DIR}/tests/TestMain.cpp
   tests/AllocCounter.cpp
@@ -182,7 +196,7 @@ if(HEM_BUILD_PLUGINS)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)
-foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core)
+foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core)
   if(TARGET ${t})
     target_compile_options(${t} PRIVATE ${HEM_ARCH_FLAGS})
   endif()
