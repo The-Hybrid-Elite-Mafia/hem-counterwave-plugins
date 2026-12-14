@@ -190,6 +190,20 @@ target_include_directories(declip_core_tests PRIVATE tests)
 target_compile_options(declip_core_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME declip_core_tests COMMAND declip_core_tests)
 
+add_library(hem_analysis_core STATIC plugins/analysis/source/AnalysisCore.cpp)
+target_include_directories(hem_analysis_core PUBLIC plugins/analysis/source)
+target_link_libraries(hem_analysis_core PUBLIC cw_engines Threads::Threads)
+target_compile_options(hem_analysis_core PRIVATE ${HEM_WARNINGS})
+
+add_executable(analysis_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_analysis_core.cpp)
+target_link_libraries(analysis_core_tests PRIVATE hem_analysis_core cw_engines)
+target_include_directories(analysis_core_tests PRIVATE tests)
+target_compile_options(analysis_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME analysis_core_tests COMMAND analysis_core_tests)
+
 add_executable(hum_core_tests
   ${CW_DIR}/tests/TestMain.cpp
   tests/AllocCounter.cpp
@@ -212,7 +226,7 @@ if(HEM_BUILD_PLUGINS)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)
-foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core hem_declip_core)
+foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core hem_declip_core hem_analysis_core)
   if(TARGET ${t})
     target_compile_options(${t} PRIVATE ${HEM_ARCH_FLAGS})
   endif()

@@ -43,6 +43,9 @@ public:
     void onMouseWheelEvent(VSTGUI::MouseWheelEvent& e) override;
     void setReadout(ReadoutFn fn) { readout_ = std::move(fn); }
     void setArcRadius(double r) { arcRadius_ = r; }
+    // Travel of the cap in degrees (0 = 12 o'clock, clockwise positive). Default -135..+135. The film strip must cover
+    // -135..+135; a narrower sweep (a selector whose printed positions sit closer together) picks frames inside it.
+    void setSweep(double startDeg, double endDeg) { sweep0_ = startDeg; sweep1_ = endDeg; }
     CLASS_METHODS(FilmKnob, CControl)
 private:
     VSTGUI::SharedPointer<VSTGUI::CBitmap> strip_;
@@ -52,6 +55,7 @@ private:
     double startY_ = 0.0;
     float startValue_ = 0.0f;
     double arcRadius_ = 0.0;
+    double sweep0_ = -135.0, sweep1_ = 135.0;
     ReadoutFn readout_;
 };
 

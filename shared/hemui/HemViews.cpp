@@ -66,13 +66,14 @@ FilmKnob::FilmKnob(const CRect& r, IControlListener* l, int32_t controlTag, CBit
 void FilmKnob::draw(CDrawContext* ctx) {
     const CRect r = getViewSize();
     const float v = std::clamp(getValueNormalized(), 0.0f, 1.0f);
-    drawFrame(ctx, strip_, frames_, static_cast<int>(std::lround(v * static_cast<float>(frames_ - 1))), r);
+    const double deg = sweep0_ + (sweep1_ - sweep0_) * v;
+    const double pos = std::clamp((deg - kStartDeg) / (kEndDeg - kStartDeg), 0.0, 1.0);
+    drawFrame(ctx, strip_, frames_, static_cast<int>(std::lround(pos * static_cast<double>(frames_ - 1))), r);
     // amber value arc just outside the cap (the plate's own ring stays as the scale)
     if (arcRadius_ > 0.0 && v > 0.0f) {
         const CPoint c = r.getCenter();
-        const double d1 = kStartDeg + (kEndDeg - kStartDeg) * v;
-        drawArcLine(ctx, c, arcRadius_, kStartDeg, d1, 4.0, CColor(255, 140, 0, 70));
-        drawArcLine(ctx, c, arcRadius_, kStartDeg, d1, 1.6, kAmber);
+        drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 4.0, CColor(255, 140, 0, 70));
+        drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 1.6, kAmber);
     }
     setDirty(false);
 }
