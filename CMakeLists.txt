@@ -117,6 +117,10 @@ target_include_directories(hem_sibilance_core PUBLIC plugins/sibilance/source)
 target_link_libraries(hem_sibilance_core PUBLIC hem_rt)
 target_compile_options(hem_sibilance_core PRIVATE ${HEM_WARNINGS})
 
+add_library(hem_hum_core STATIC plugins/humnull/source/HumCore.cpp)
+target_include_directories(hem_hum_core PUBLIC plugins/humnull/source)
+target_compile_options(hem_hum_core PRIVATE ${HEM_WARNINGS})
+
 # ---------------------------------------------------------------- tests
 enable_testing()
 add_executable(hem_plugin_tests
@@ -138,6 +142,16 @@ target_link_libraries(sibilance_core_tests PRIVATE hem_sibilance_core cw_engines
 target_include_directories(sibilance_core_tests PRIVATE tests)
 target_compile_options(sibilance_core_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME sibilance_core_tests COMMAND sibilance_core_tests)
+
+add_executable(hum_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_hum_core.cpp
+)
+target_link_libraries(hum_core_tests PRIVATE hem_hum_core cw_engines)
+target_include_directories(hum_core_tests PRIVATE tests)
+target_compile_options(hum_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME hum_core_tests COMMAND hum_core_tests)
 
 # ---------------------------------------------------------------- VST3 plugins
 if(HEM_BUILD_PLUGINS)
