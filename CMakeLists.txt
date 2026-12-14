@@ -1,0 +1,127 @@
+cmake_minimum_required(VERSION 3.25)
+project(HEMCounterWavePlugins VERSION 0.1.0 LANGUAGES C CXX)
+
+# HEM CounterWave Plugins - Hybrid Elite Mafia
+# Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#
+# engine_kit/   read-only copy of the CounterWave engines (commit 959786ce, v1.1.1)
+# plugins/      one folder per VST3 plugin
+# tests/        plugin verification (bit-identity, app engine vs plugin, real-time safety)
+#
+# 100% offline at run time. Third-party code (Steinberg VST3 SDK) is downloaded once at configure time.
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+option(HEM_BUILD_PLUGINS "Build the VST3 plugins (needs the Steinberg VST3 SDK)" ON)
+option(HEM_ENABLE_AVX2 "AVX2 code generation" OFF)
+set(HEM_VST3SDK_DIR "" CACHE PATH "Use a local VST3 SDK checkout instead of downloading it")
+
+# warnings for our code only
+set(HEM_WARNINGS)
+if(MSVC)
+  set(HEM_WARNINGS /W4 /permissive- /utf-8 /EHsc /wd4100)
+  if(HEM_ENABLE_AVX2)
+    add_compile_options(/arch:AVX2)
+  endif()
+  add_compile_options(/utf-8 /EHsc)
+else()
+  set(HEM_WARNINGS -Wall -Wextra -Wpedantic -Wshadow -Wno-unused-parameter)
+  if(HEM_ENABLE_AVX2)
+    add_compile_options(-mavx2 -mfma)
+  endif()
+endif()
+
+# ---------------------------------------------------------------- CounterWave engines (unchanged copy)
+set(CW_DIR ${CMAKE_CURRENT_SOURCE_DIR}/engine_kit)
+add_library(cw_engines STATIC
+  ${CW_DIR}/core/analysis/SongAnalyzer.cpp
+  ${CW_DIR}/core/audio/WavFile.cpp
+  ${CW_DIR}/core/benchmark/Benchmark.cpp
+  ${CW_DIR}/core/budget/CorrectionBudget.cpp
+  ${CW_DIR}/core/competition/Competition.cpp
+  ${CW_DIR}/core/continuum/Continuum.cpp
+  ${CW_DIR}/core/continuum/RestorationPlan.cpp
+  ${CW_DIR}/core/diagnostics/Diagnostics.cpp
+  ${CW_DIR}/core/engine/Engine.cpp
+  ${CW_DIR}/core/lab/DegradationLab.cpp
+  ${CW_DIR}/core/lab/ImpulseLab.cpp
+  ${CW_DIR}/core/lab/SpectralDefects.cpp
+  ${CW_DIR}/core/listening/ListeningTest.cpp
+  ${CW_DIR}/core/numerics/AutoRegressive.cpp
+  ${CW_DIR}/core/numerics/Fft.cpp
+  ${CW_DIR}/core/numerics/Linalg.cpp
+  ${CW_DIR}/core/numerics/Stft.cpp
+  ${CW_DIR}/core/numerics/StreamingStft.cpp
+  ${CW_DIR}/core/preservation/MusicalDna.cpp
+  ${CW_DIR}/core/project/Sha256.cpp
+  ${CW_DIR}/core/residual/CounterWave.cpp
+  ${CW_DIR}/core/validation/Metrics.cpp
+  ${CW_DIR}/core/validation/RealSong.cpp
+  ${CW_DIR}/core/validation/Validation.cpp
+  ${CW_DIR}/core/validation/ValidationSuite.cpp
+  ${CW_DIR}/engines/air/Air.cpp
+  ${CW_DIR}/engines/clean/AutoChain.cpp
+  ${CW_DIR}/engines/clean/CleanStages.cpp
+  ${CW_DIR}/engines/declick/ArInterpolators.cpp
+  ${CW_DIR}/engines/declick/ClickDetector.cpp
+  ${CW_DIR}/engines/declick/DeclickEngine.cpp
+  ${CW_DIR}/engines/declick/GapArbiter.cpp
+  ${CW_DIR}/engines/declick/GapCandidates.cpp
+  ${CW_DIR}/engines/declick/OutlierDetectors.cpp
+  ${CW_DIR}/engines/declick/ZeroCrossTicks.cpp
+  ${CW_DIR}/engines/declip/Declip.cpp
+  ${CW_DIR}/engines/decrackle/Decrackle.cpp
+  ${CW_DIR}/engines/defizz/Defizz.cpp
+  ${CW_DIR}/engines/denoise/Denoise.cpp
+  ${CW_DIR}/engines/dethump/Dethump.cpp
+  ${CW_DIR}/engines/hum/HumNull.cpp
+  ${CW_DIR}/engines/stereo/StereoPhase.cpp
+  ${CW_DIR}/engines/warble/Warble.cpp
+)
+target_include_directories(cw_engines PUBLIC ${CW_DIR})
+target_compile_definitions(cw_engines PUBLIC CW_VERSION="1.1.1")
+set_source_files_properties(${CW_DIR}/core/competition/Competition.cpp PROPERTIES COMPILE_DEFINITIONS
+  "CW_GIT_COMMIT=\"959786ce4758\";CW_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\"")
+find_package(Threads REQUIRED)
+target_link_libraries(cw_engines PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+if(MSVC)
+  target_compile_options(cw_engines PRIVATE /W3)
+else()
+  target_compile_options(cw_engines PRIVATE -w)
+endif()
+
+# ---------------------------------------------------------------- plugin cores (no VST3 / GUI: testable everywhere)
+add_library(hem_render_core STATIC plugins/render/source/RenderCore.cpp)
+target_include_directories(hem_render_core PUBLIC plugins/render/source)
+target_link_libraries(hem_render_core PUBLIC cw_engines)
+target_compile_options(hem_render_core PRIVATE ${HEM_WARNINGS})
+
+add_executable(hem_render_tool plugins/render/tool/RenderTool.cpp)
+target_link_libraries(hem_render_tool PRIVATE hem_render_core)
+target_compile_options(hem_render_tool PRIVATE ${HEM_WARNINGS})
+set_target_properties(hem_render_tool PROPERTIES OUTPUT_NAME "HEM_CounterWave_Render_Tool")
+
+# ---------------------------------------------------------------- tests
+enable_testing()
+add_executable(hem_plugin_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_render_core.cpp
+)
+target_link_libraries(hem_plugin_tests PRIVATE hem_render_core)
+target_include_directories(hem_plugin_tests PRIVATE tests)
+target_compile_options(hem_plugin_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME hem_plugin_tests COMMAND hem_plugin_tests)
+
+# ---------------------------------------------------------------- VST3 plugins
+if(HEM_BUILD_PLUGINS)
+  include(cmake/Vst3Sdk.cmake)
+  add_subdirectory(plugins/render)
+endif()

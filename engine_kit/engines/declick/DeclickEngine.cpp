@@ -1,0 +1,284 @@
+// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#include "engines/declick/DeclickEngine.h"
+
+#include "engines/declick/GapArbiter.h"
+
+#include <algorithm>
+#include <cmath>
+#include <sstream>
+
+namespace cw::declick {
+
+namespace {
+std::vector<ParameterSpec> makeSpecs() {
+    return {
+        {"strength", "Correction strength", Unit::Percent, 0.0, 100.0, 0.0,
+         "Weight w of the correction y = x + w(s_hat - x). 0% leaves audio bit-identical."},
+        {"sensitivity_k", "Detection threshold", Unit::Ratio, 3.0, 40.0, 8.0,
+         "Robust-sigma multiple the AR prediction error must exceed (higher = fewer detections)."},
+        {"ar_order", "AR model order", Unit::Count, 8.0, 96.0, 32.0, "Order p of the autoregressive model."},
+        {"max_click_ms", "Maximum click length", Unit::Milliseconds, 0.1, 10.0, 2.0,
+         "Longer suspect regions are treated as musical transients and left alone."},
+        {"method", "Reconstruction method", Unit::Count, 0.0, 2.0, 0.0,
+         "0 = LSAR (Janssen), 1 = forward/backward AR, 2 = compete: per-gap holdout referee picks among cubic Hermite, "
+         "LSAR, Janssen iterative and sparse DCT, and keeps the original when the defect is within the model's own error."},
+        {"context_ms", "AR context per side", Unit::Milliseconds, 2.0, 100.0, 12.0,
+         "Clean audio used on each side of a gap to estimate the AR model."},
+        {"repair_zc_ticks", "Repair zero-crossing ticks (HEM-AG-0001)", Unit::Count, 0.0, 1.0, 0.0,
+         "0 = report only (default; the defect is unconfirmed), 1 = also repair zc-tick events."},
+    };
+}
+} // namespace
+
+DeclickEngine::DeclickEngine() : params_(makeSpecs()) {}
+
+EngineCapabilities DeclickEngine::capabilities() const {
+    EngineCapabilities c;
+    c.id = "cw.declick";
+    c.name = "CounterWave Declick";
+    c.version = "0.1.0";
+    c.algorithm = "Burg AR(p) forward+backward prediction-error detection with robust MAD scaling; "
+                  "zero-crossing tick-train fingerprint (Artifact Genome HEM-AG-0001) with tone-phase locking statistics; "
+                  "stereo-coincident burst protection; "
+                  "LSAR (Janssen 1986) or forward/backward AR extrapolation for reconstruction, or a per-gap holdout "
+                  "competition among cubic Hermite, LSAR, iterative Janssen and sparse DCT (OMP) reconstruction";
+    c.modifiesAudio = true;
+    c.realtimeCapable = false;
+    c.generative = false;
+    c.estimatesMissingData = true;
+    c.parameters = params_.specs();
+    return c;
+}
+
+std::expected<void, std::string> DeclickEngine::configure(double sr, int ch) {
+    if (!(sr >= 8000.0 && sr <= 768000.0)) return std::unexpected("unsupported sample rate");
+    if (ch < 1 || ch > 64) return std::unexpected("unsupported channel count");
+    sampleRate_ = sr;
+    channels_ = ch;
+    return {};
+}
+
+std::expected<void, std::string> DeclickEngine::setParameter(const std::string& id, double v) {
+    if ((id == "ar_order" || id == "method" || id == "repair_zc_ticks") && v != std::floor(v))
+        return std::unexpected("parameter '" + id + "' must be a whole number");
+    return params_.set(id, v);
+}
+
+std::expected<double, std::string> DeclickEngine::parameter(const std::string& id) const { return params_.get(id); }
+
+void DeclickEngine::reset() {
+    params_.resetToNeutral();
+    bypassed_ = true;
+}
+
+DetectorConfig DeclickEngine::detectorConfig() const {
+    DetectorConfig d;
+    d.thresholdK = params_.at("sensitivity_k");
+    d.arOrder = static_cast<std::size_t>(params_.at("ar_order"));
+    // ~46 ms analysis blocks, scaled with sample rate, at least 8p.
+    d.blockSamples = std::max<std::size_t>(8 * d.arOrder, toSamples(Milliseconds{46.0}, Hertz{sampleRate_}));
+    d.maxClickSamples = std::max<std::size_t>(1, toSamples(Milliseconds{params_.at("max_click_ms")}, Hertz{sampleRate_}));
+    d.padSamples = 2;
+    d.mergeGapSamples = std::max<std::size_t>(4, d.arOrder / 4);
+    return d;
+}
+
+DetectionResult DeclickEngine::detect(const AudioBuffer& in) const {
+    DetectionResult r;
+    r.engineId = "cw.declick";
+    const double fs = in.sampleRate() > 0 ? in.sampleRate() : sampleRate_;
+    const auto cfg = [&] {
+        DeclickEngine tmp = *this;
+        tmp.sampleRate_ = fs;
+        return tmp.detectorConfig();
+    }();
+
+    // 1. AR prediction-error click detection, per channel.
+    // 2. Artifact Genome HEM-AG-0001 (zero-crossing tick train), per channel. Its ticks replace any AR
+    //    events inside the same region, so the whole tick train is repaired, not only the loudest ticks.
+    std::vector<DetectedEvent> all;
+    std::size_t zcRegions = 0, zcTicks = 0, replaced = 0;
+    for (int c = 0; c < in.channels(); ++c) {
+        double sigma = 0.0;
+        auto ev = detectClicks(in.channel(c), c, cfg, &sigma);
+        r.diagnostics["ch" + std::to_string(c) + "_mean_residual_sigma"] = sigma;
+        auto zc = detectZeroCrossTicks(in.channel(c), c, fs);
+        for (std::size_t k = 0; k < zc.regions.size(); ++k) {
+            const auto& g = zc.regions[k];
+            const std::string key = "zc_region_ch" + std::to_string(c) + "_" + std::to_string(k);
+            r.diagnostics[key + "_start_s"] = static_cast<double>(g.start) / fs;
+            r.diagnostics[key + "_end_s"] = static_cast<double>(g.end) / fs;
+            r.diagnostics[key + "_f0_hz"] = g.f0Hz;
+            r.diagnostics[key + "_r1"] = g.r1;
+            r.diagnostics[key + "_r2"] = g.r2;
+        }
+        for (const auto& e : ev) {
+            bool inside = false;
+            for (const auto& g : zc.regions)
+                if (e.start < g.end && e.start + e.length > g.start) { inside = true; break; }
+            if (inside) { ++replaced; continue; }
+            all.push_back(e);
+        }
+        for (auto e : zc.events) { e.genomeId = "HEM-AG-0001"; all.push_back(e); }
+        zcRegions += zc.regions.size();
+        zcTicks += zc.events.size();
+    }
+
+    // 3. Burst protection. A dense run of AR "click" events (>= 8 events, gaps <= 100 ms) that mostly
+    //    happen in both channels at once and did NOT match any Artifact Genome defect is treated as
+    //    music (a roll, a strum, a stutter edit) and left alone. It is still listed, as
+    //    "protected-transient", so it can be checked by ear. Independent per-channel clicks are rarely
+    //    stereo-coincident, so they are not protected by this rule.
+    std::vector<std::size_t> idx;
+    for (std::size_t k = 0; k < all.size(); ++k)
+        if (all[k].kind == "click") idx.push_back(k);
+    std::sort(idx.begin(), idx.end(), [&](std::size_t a, std::size_t b) { return all[a].start < all[b].start; });
+    const std::size_t maxGap = static_cast<std::size_t>(0.100 * fs);
+    const std::size_t coincide = std::max<std::size_t>(1, static_cast<std::size_t>(0.001 * fs));
+    std::size_t protectedBursts = 0, protectedEvents = 0;
+    std::size_t i = 0;
+    while (i < idx.size()) {
+        std::size_t j = i + 1;
+        while (j < idx.size() && all[idx[j]].start <= all[idx[j - 1]].start + all[idx[j - 1]].length + maxGap) ++j;
+        const std::size_t n = j - i;
+        if (n >= 8) {
+            std::size_t paired = 0;
+            for (std::size_t a = i; a < j; ++a)
+                for (std::size_t b = i; b < j; ++b) {
+                    const auto& ea = all[idx[a]];
+                    const auto& eb = all[idx[b]];
+                    if (ea.channel != eb.channel && (ea.start > eb.start ? ea.start - eb.start : eb.start - ea.start) <= coincide) {
+                        ++paired;
+                        break;
+                    }
+                }
+            if (in.channels() >= 2 && paired * 10 >= n * 6) {
+                for (std::size_t a = i; a < j; ++a) all[idx[a]].kind = "protected-transient";
+                ++protectedBursts;
+                protectedEvents += n;
+            }
+        }
+        i = j;
+    }
+
+    std::sort(all.begin(), all.end(), [](const DetectedEvent& a, const DetectedEvent& b) {
+        return a.channel != b.channel ? a.channel < b.channel : a.start < b.start;
+    });
+    std::size_t clicks = 0, longT = 0;
+    for (const auto& e : all) {
+        if (e.kind == "click") ++clicks;
+        else if (e.kind == "long-transient") ++longT;
+    }
+    r.events = std::move(all);
+    r.diagnostics["clicks"] = static_cast<double>(clicks);
+    r.diagnostics["long_transients_ignored"] = static_cast<double>(longT);
+    r.diagnostics["zc_tick_regions"] = static_cast<double>(zcRegions);
+    r.diagnostics["zc_ticks"] = static_cast<double>(zcTicks);
+    r.diagnostics["zc_replaced_ar_events"] = static_cast<double>(replaced);
+    r.diagnostics["protected_bursts"] = static_cast<double>(protectedBursts);
+    r.diagnostics["protected_events"] = static_cast<double>(protectedEvents);
+    return r;
+}
+
+std::expected<ProcessReport, std::string> DeclickEngine::process(const AudioBuffer& in, const DetectionResult& approved,
+                                                                 AudioBuffer& out) const {
+    ProcessReport rep;
+    out = in; // exact copy: every sample not explicitly repaired stays bit-identical
+    const double w = params_.at("strength") / 100.0;
+    if (bypassed_ || w == 0.0) {
+        rep.notes.push_back(bypassed_ ? "engine bypassed: output identical to input" : "strength 0%: output identical to input");
+        return rep;
+    }
+    const double sr = in.sampleRate();
+    const std::size_t maxLen = std::max<std::size_t>(1, toSamples(Milliseconds{params_.at("max_click_ms")}, Hertz{sr}));
+    const double methodParam = params_.at("method");
+    const bool compete = methodParam == 2.0;
+    const Method method = methodParam == 0.0 ? Method::Lsar : Method::ForwardBackwardAr;
+    const std::size_t order = static_cast<std::size_t>(params_.at("ar_order"));
+    const std::size_t ctx = toSamples(Milliseconds{params_.at("context_ms")}, Hertz{sr});
+
+    for (int c = 0; c < in.channels(); ++c) {
+        std::vector<DetectedEvent> evs;
+        for (const auto& e : approved.events)
+            if (e.channel == c) evs.push_back(e);
+        std::sort(evs.begin(), evs.end(), [](auto& a, auto& b) { return a.start < b.start; });
+        auto& y = out.channel(c);
+        const auto& x = in.channel(c);
+        // Every suspect sample is excluded from AR estimation. Estimates are always computed from
+        // the ORIGINAL input, so each repair is independent of strength and of processing order.
+        std::vector<unsigned char> mask(x.size(), 0);
+        for (const auto& e : evs)
+            for (std::size_t i = e.start; i < std::min(x.size(), e.start + e.length); ++i) mask[i] = 1;
+
+        for (const auto& e : evs) {
+            const bool allowed = isRepairable(e) || (e.kind == "zc-tick" && params_.at("repair_zc_ticks") == 1.0);
+            if (!allowed || e.length > maxLen || e.start + e.length > x.size()) {
+                ++rep.eventsSkipped;
+                continue;
+            }
+            GapRequest req{e.start, e.length, order, ctx};
+            GapResult g;
+            if (compete) {
+                auto verdict = arbitrateGap(x, mask, req);
+                if (verdict.ok && verdict.abstained) {
+                    ++rep.eventsSkipped;
+                    rep.notes.push_back("abstained at sample " + std::to_string(e.start) + ": " + verdict.reason);
+                    continue;
+                }
+                if (verdict.ok) {
+                    g = std::move(verdict.chosen);
+                    ++rep.methodWins[toString(verdict.method)];
+                } else {
+                    g.failureReason = verdict.reason;
+                }
+            } else {
+                g = reconstructGap(x, mask, req, method);
+            }
+            if (!g.ok) {
+                ++rep.eventsSkipped;
+                rep.notes.push_back("skipped event at sample " + std::to_string(e.start) + ": " + g.failureReason);
+                continue;
+            }
+            // Safety: abstain if the estimate is far louder than the surrounding clean audio (unstable model).
+            double ctxPeak = 0.0;
+            const std::size_t a0 = e.start >= ctx ? e.start - ctx : 0;
+            const std::size_t a1 = std::min(x.size(), e.start + e.length + ctx);
+            for (std::size_t i = a0; i < a1; ++i)
+                if (!mask[i]) ctxPeak = std::max(ctxPeak, std::fabs(x[i]));
+            double estPeak = 0.0;
+            for (double v : g.estimate) estPeak = std::max(estPeak, std::fabs(v));
+            if (estPeak > 2.0 * ctxPeak + 1e-9) {
+                ++rep.eventsSkipped;
+                rep.notes.push_back("abstained at sample " + std::to_string(e.start) + ": estimate exceeded 2x context peak");
+                continue;
+            }
+            for (std::size_t i = 0; i < e.length; ++i) {
+                const std::size_t n = e.start + i;
+                const double corrected = x[n] + w * (g.estimate[i] - x[n]);
+                if (corrected != y[n]) ++rep.samplesModified;
+                y[n] = corrected;
+            }
+            rep.samplesEstimated += e.length;
+            ++rep.eventsRepaired;
+        }
+    }
+    return rep;
+}
+
+std::string DeclickEngine::serialize() const {
+    std::ostringstream os;
+    os << "# cw.declick 0.1.0\n";
+    os << "bypassed=" << (bypassed_ ? 1 : 0) << '\n';
+    os << params_.serialize();
+    return os.str();
+}
+
+std::expected<void, std::string> DeclickEngine::deserialize(const std::string& state) {
+    if (auto r = params_.deserialize(state); !r) return r;
+    const auto pos = state.find("bypassed=");
+    if (pos != std::string::npos) bypassed_ = state.compare(pos + 9, 1, "1") == 0;
+    return {};
+}
+
+} // namespace cw::declick
