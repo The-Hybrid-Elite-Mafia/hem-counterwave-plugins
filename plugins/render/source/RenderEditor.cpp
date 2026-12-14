@@ -5,12 +5,15 @@
 #include "RenderLayout.h"
 
 #include "vstgui/lib/cbitmap.h"
+#include "vstgui/lib/cfileselector.h"
 #include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cgraphicspath.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <functional>
+#include <vector>
 
 using namespace VSTGUI;
 using namespace Steinberg;
@@ -36,6 +39,8 @@ const char* nameOf(ParamID id) {
     case kParamGuard: return "BUDGET GUARD";
     case kParamBypass: return "BYPASS";
     case kParamMonitor: return "MONITOR";
+    case kParamGapMethod: return "GAP METHOD";
+    case kParamAiRecipe: return "AI REBUILD";
     default: return "";
     }
 }
@@ -48,6 +53,15 @@ std::string formatValue(ParamID id, double v) {
     case kParamGuard:
     case kParamBypass: return std::string(nameOf(id)) + (v > 0.5 ? " ON" : " OFF");
     case kParamMonitor: return std::string("MONITOR: ") + (v > 0.5 ? "REMOVED (what was taken out)" : "RESTORED");
+    case kParamGapMethod: {
+        static const char* n[kGapMethods] = {"LSAR (app default)", "FORWARD / BACKWARD AR", "REFEREE (app contenders)", "REFEREE + FORWARD / BACKWARD AR"};
+        return std::string("DE-CLICK GAP METHOD: ") + n[listIndex(v, kGapMethods)];
+    }
+    case kParamAiRecipe: {
+        static const char* n[kAiChoices] = {"OFF", "VOCALS", "GUITAR", "BASS", "KEYS", "SYNTH", "ORCHESTRAL", "DRUMS", "PERCUSSION"};
+        const int i = listIndex(v, kAiChoices);
+        return std::string("AI REBUILD: ") + n[i] + (i > 0 ? " (replaces the DSP modules; DEPTH mixes it in)" : "");
+    }
     default: std::snprintf(b, sizeof b, "%s %.0f %%", nameOf(id), v * 100.0); return b;
     }
 }
@@ -286,6 +300,89 @@ private:
     bool valid_ = false;
 };
 
+// ================================================================================================ PRIVATE BUILD chips
+// Small selector under the screen: click = next choice, right-click = previous. Shows "LABEL  VALUE".
+class ChipSelector : public CControl {
+public:
+    ChipSelector(const CRect& r, IControlListener* l, int32_t ctlTag, const char* label, std::vector<std::string> names)
+        : CControl(r, l, ctlTag), label_(label), names_(std::move(names)) {}
+    void draw(CDrawContext* ctx) override {
+        const CRect r = getViewSize();
+        ctx->setDrawMode(kAntiAliasing);
+        const int n = static_cast<int>(names_.size());
+        const int i = listIndex(getValueNormalized(), n);
+        auto* path = ctx->createRoundRectGraphicsPath(CRect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5), 4.0);
+        if (path) {
+            ctx->setFillColor(hem::ui::kGunmetal);
+            ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+            ctx->setFrameColor(i > 0 ? hem::ui::kAmber : hem::ui::kTitanium);
+            ctx->setLineWidth(1.0);
+            ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            path->forget();
+        }
+        ctx->setFont(hem::ui::font(7.5));
+        ctx->setFontColor(hem::ui::kLabel);
+        ctx->drawString(label_.c_str(), CRect(r.left + 6, r.top, r.left + 70, r.bottom), kLeftText);
+        ctx->setFontColor(i > 0 ? hem::ui::kAmber : hem::ui::kCyan);
+        ctx->drawString(names_[static_cast<std::size_t>(i)].c_str(), CRect(r.left + 60, r.top, r.right - 6, r.bottom), kRightText);
+        setDirty(false);
+    }
+    void onMouseDownEvent(MouseDownEvent& e) override {
+        const int n = static_cast<int>(names_.size());
+        int i = listIndex(getValueNormalized(), n);
+        i = e.buttonState.isRight() ? (i + n - 1) % n : (i + 1) % n;
+        beginEdit();
+        setValueNormalized(static_cast<float>(listNorm(i, n)));
+        valueChanged();
+        endEdit();
+        invalid();
+        e.consumed = true;
+    }
+    CLASS_METHODS(ChipSelector, CControl)
+private:
+    std::string label_;
+    std::vector<std::string> names_;
+};
+
+// AI PACK: shows the chosen folder's name; click opens a folder chooser.
+class ChipButton : public CView {
+public:
+    explicit ChipButton(const CRect& r) : CView(r) {}
+    void setText(const std::string& t) {
+        if (t != text_) {
+            text_ = t;
+            invalid();
+        }
+    }
+    void setOnClick(std::function<void()> fn) { onClick_ = std::move(fn); }
+    void draw(CDrawContext* ctx) override {
+        const CRect r = getViewSize();
+        ctx->setDrawMode(kAntiAliasing);
+        auto* path = ctx->createRoundRectGraphicsPath(CRect(r.left + 0.5, r.top + 0.5, r.right - 0.5, r.bottom - 0.5), 4.0);
+        if (path) {
+            ctx->setFillColor(hem::ui::kGunmetal);
+            ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+            ctx->setFrameColor(hem::ui::kTitanium);
+            ctx->setLineWidth(1.0);
+            ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            path->forget();
+        }
+        ctx->setFont(hem::ui::font(7.5));
+        ctx->setFontColor(hem::ui::kLabel);
+        ctx->drawString("AI PACK", CRect(r.left + 6, r.top, r.left + 50, r.bottom), kLeftText);
+        ctx->setFontColor(hem::ui::kCyan);
+        ctx->drawString(text_.c_str(), CRect(r.left + 46, r.top, r.right - 6, r.bottom), kRightText);
+        setDirty(false);
+    }
+    void onMouseDownEvent(MouseDownEvent& e) override {
+        if (onClick_) onClick_();
+        e.consumed = true;
+    }
+private:
+    std::string text_;
+    std::function<void()> onClick_;
+};
+
 // ================================================================================================ panel
 RenderPanel RenderPanel::build(const PanelData& data, IControlListener* listener) {
     RenderPanel p;
@@ -347,6 +444,25 @@ RenderPanel RenderPanel::build(const PanelData& data, IControlListener* listener
         p.root->addView(v);
     }
     p.space = space;
+    // PRIVATE BUILD: three chips in the free strip under the screen
+    {
+        constexpr double y0 = 233.0, y1 = 255.0;
+        auto* gap = new ChipSelector(CRect(565, y0, 715, y1), listener, kParamGapMethod, "GAP METHOD", {"LSAR", "FWD/BWD AR", "REFEREE", "REF+FWD/BWD"});
+        gap->setTooltipText("GAP METHOD (private build): how DE-CLICK rebuilds a click gap. LSAR = the app's default; FWD/BWD AR = forward/backward "
+                            "AR extrapolation; REFEREE = per-gap holdout contest (app); REF+FWD/BWD = the contest with forward/backward AR added. "
+                            "Click = next, right-click = previous");
+        auto* ai = new ChipSelector(CRect(722, y0, 872, y1), listener, kParamAiRecipe, "AI REBUILD",
+                                    {"OFF", "VOCALS", "GUITAR", "BASS", "KEYS", "SYNTH", "ORCHESTRA", "DRUMS", "PERC"});
+        ai->setTooltipText("AI REBUILD (private build): the app's neural stem rebuild for this kind of track. Replaces the DSP modules; "
+                           "RESTORATION DEPTH mixes it in. Needs the AI PACK folder. Click = next, right-click = previous");
+        p.aiPack = new ChipButton(CRect(879, y0, 994, y1));
+        p.aiPack->setTooltipText("AI PACK (private build): the folder with the .onnx models and onnxruntime.dll. Click to choose it");
+        for (CControl* c : std::initializer_list<CControl*>{gap, ai}) {
+            p.root->addView(c);
+            p.controls[static_cast<std::size_t>(c->getTag())] = c;
+        }
+        p.root->addView(p.aiPack);
+    }
     p.refresh(data, false);
     return p;
 }
@@ -394,6 +510,11 @@ void RenderPanel::refresh(const PanelData& data, bool blink) {
     if (screen) screen->set(snap, st, data.param(kOutCaptured) * kMaxCaptureSeconds, readout, message);
     if (scope) scope->set(snap);
     if (wave) wave->set(snap && snap->state == State::Rendered ? snap : nullptr);
+    if (aiPack) { // PRIVATE BUILD
+        const std::string d = data.aiPackDir();
+        const auto cut = d.find_last_of("/\\");
+        aiPack->setText(d.empty() ? "AUTO" : (cut == std::string::npos ? d : d.substr(cut + 1)));
+    }
     if (meters)
         meters->set(data.param(kOutDnaPass), data.param(kOutDnaMargin), data.param(kOutBudgetUsed), data.param(kOutChange),
                     st == State::Rendered);
@@ -419,6 +540,19 @@ bool PLUGIN_API RenderEditor::open(void* parent, const PlatformType& platformTyp
     }
     panel_.space->setOnClick([this](const std::string&) {
         panel_.showMessage("SPACE RECLAIM (de-reverb) is not built yet: it arrives with CounterWave v1.2.0.");
+    });
+    panel_.aiPack->setOnClick([this] { // PRIVATE BUILD: choose the AI pack folder
+        auto* sel = CNewFileSelector::create(frame, CNewFileSelector::kSelectDirectory);
+        if (!sel) return;
+        sel->setTitle("Choose the AI Rebuild folder (models + onnxruntime.dll)");
+        if (!ctl_->aiPackDir().empty()) sel->setInitialDirectory(ctl_->aiPackDir().c_str());
+        sel->run([this](CNewFileSelector* fs) {
+            if (fs->getNumSelectedFiles() > 0) {
+                ctl_->setAiPackDir(fs->getSelectedFile(0));
+                panel_.showMessage("AI PACK: " + ctl_->aiPackDir());
+            }
+        });
+        sel->forget();
     });
     panel_.analyze->setOnPress([this](bool down) { ctl_->pressButton(kParamAnalyze, down); });
     panel_.render->setOnPress([this](bool down) { ctl_->pressButton(kParamRender, down); });
@@ -451,7 +585,8 @@ void RenderEditor::valueChanged(CControl* control) {
     const double v = control->getValueNormalized();
     ctl_->setParamNormalized(id, v);
     ctl_->performEdit(id, v);
-    if (id == kParamGuard || id == kParamBypass || id == kParamMonitor || id == kParamDeep) panel_.showReadout(formatValue(id, v));
+    if (id == kParamGuard || id == kParamBypass || id == kParamMonitor || id == kParamDeep || id == kParamGapMethod || id == kParamAiRecipe)
+        panel_.showReadout(formatValue(id, v));
 }
 
 void RenderEditor::controlBeginEdit(CControl* control) { ctl_->beginEdit(static_cast<ParamID>(control->getTag())); }
@@ -459,5 +594,6 @@ void RenderEditor::controlEndEdit(CControl* control) { ctl_->endEdit(static_cast
 
 double RenderEditor::param(ParamID id) const { return ctl_->getParamNormalized(id); }
 const Snapshot* RenderEditor::snapshot() const { return ctl_->hasSnapshot() ? &ctl_->snapshot() : nullptr; }
+std::string RenderEditor::aiPackDir() const { return ctl_->aiPackDir(); }
 
 } // namespace hem::render

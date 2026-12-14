@@ -22,6 +22,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
@@ -54,7 +55,14 @@ struct Settings {
     std::array<double, kSlotCount> slot{};      // 0..1 per slot; 0 = slot switched off
     bool deep = false;                          // spectral slot uses Deep Clean instead of Gentle Clean
     bool budgetGuard = true;                    // Correction Budget on (Normal) or off (Musical DNA only)
+    // ---- PRIVATE BUILD (Steve's PC only; not in the free release)
+    int gapMethod = 0;   // DE-CLICK gap rebuild: 0 LSAR (app), 1 forward/backward AR, 2 referee (app contenders), 3 referee + F/B AR
+    int aiRecipe = 0;    // AI REBUILD: 0 off, 1.. = cw::neural::recipes()[aiRecipe - 1] (vocals, guitar, bass, keys, synth,
+                         // orchestral, drums, percussion). On: the clip is re-rendered by the app's AI Rebuild instead of
+                         // the DSP modules (exactly like the app's stem session); RESTORATION DEPTH mixes it in (0 = no change)
 };
+inline constexpr int kGapMethods = 4;
+inline constexpr int kAiChoices = 9; // off + 8 recipes
 
 bool sameSettings(const Settings& a, const Settings& b) noexcept;
 
@@ -136,6 +144,13 @@ public:
 
     static cw::continuum::Settings toContinuum(const Settings& s);
 
+    // PRIVATE BUILD: the AI pack folder (model .onnx files + the ONNX Runtime library). Empty = search CW_AI_PACK,
+    // then <plugin folder>/AI_PACK. Any non-audio thread.
+    void setAiPackDir(const std::string& dir);
+    std::string aiPackDir() const;
+    // The folder actually used and a plain-English problem ("" when the runtime and the recipe's models are there).
+    std::string aiPackProblem(int aiRecipe, std::string* usedDir = nullptr) const;
+
 private:
     enum class Job { None, Analyze, Render };
     void workerLoop();
@@ -146,6 +161,8 @@ private:
     void submit(Job j, const Settings& s);
     void runAnalyze(const Settings& s);
     void runRender(const Settings& s);
+    void runAiRender(const Settings& s, const cw::AudioBuffer& clip, std::chrono::steady_clock::time_point t0);
+    void storeRendered(const cw::AudioBuffer& out);
     void setState(State s) noexcept;
     void waitAudioOut() const noexcept;
     void publishVisuals(const cw::AudioBuffer& in, const cw::AudioBuffer* out, Snapshot& snap) const;
@@ -179,6 +196,8 @@ private:
     std::atomic<double> reqDepth_{0.0};
     std::array<std::atomic<double>, kSlotCount> reqSlot_{};
     std::atomic<bool> reqDeep_{false}, reqGuard_{true};
+    std::atomic<int> reqGap_{0}, reqAi_{0};
+    std::string aiPackDir_; // guarded by mtx_
     std::atomic<int> request_{0}; // 0 none, 1 analyze, 2 render
     std::array<std::atomic<float>, 4> meters_{};
     std::thread worker_;

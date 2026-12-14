@@ -59,6 +59,12 @@ tresult PLUGIN_API RenderController::initialize(FUnknown* context) {
     addList(parameters, kParamMonitor, STR16("Monitor"), {STR16("Restored"), STR16("Removed")}, 0);
     parameters.addParameter(STR16("Analyze"), nullptr, 1, 0.0, 0, kParamAnalyze);
     parameters.addParameter(STR16("Render"), nullptr, 1, 0.0, 0, kParamRender);
+    // PRIVATE BUILD
+    addList(parameters, kParamGapMethod, STR16("Gap Method"),
+            {STR16("LSAR (app)"), STR16("Forward/Backward AR"), STR16("Referee"), STR16("Referee + Fwd/Bwd AR")}, 0);
+    addList(parameters, kParamAiRecipe, STR16("AI Rebuild"),
+            {STR16("Off"), STR16("Vocals"), STR16("Guitar"), STR16("Bass"), STR16("Keys"), STR16("Synth"), STR16("Orchestral"),
+             STR16("Drums"), STR16("Percussion")}, 0);
     addReadOnly(parameters, kOutState, STR16("State"));
     addReadOnly(parameters, kOutCaptured, STR16("Captured"));
     addReadOnly(parameters, kOutDnaPass, STR16("DNA Passed"));
@@ -79,6 +85,14 @@ tresult PLUGIN_API RenderController::setComponentState(IBStream* state) {
         double v = 0.0;
         if (!s.readDouble(v)) return kResultFalse;
         if (i != kParamAnalyze && i != kParamRender) setParamNormalized(static_cast<ParamID>(i), v);
+    }
+    aiPackDir_.clear();
+    if (version >= 2) { // PRIVATE BUILD: AI pack folder
+        int32 len = 0;
+        if (s.readInt32(len) && len > 0 && len < 32768) {
+            std::string dir(static_cast<std::size_t>(len), '\0');
+            if (state->read(dir.data(), len, nullptr) == kResultOk) aiPackDir_ = dir;
+        }
     }
     return kResultOk;
 }
@@ -115,6 +129,16 @@ tresult PLUGIN_API RenderController::notify(IMessage* message) {
         return kResultOk;
     }
     return EditControllerEx1::notify(message);
+}
+
+void RenderController::setAiPackDir(const std::string& dir) { // PRIVATE BUILD
+    aiPackDir_ = dir;
+    if (IMessage* m = allocateMessage()) {
+        m->setMessageID(kMsgAiPack);
+        m->getAttributes()->setBinary("path", dir.data(), static_cast<uint32>(dir.size()));
+        sendMessage(m);
+        m->release();
+    }
 }
 
 void RenderController::pressButton(ParamID id, bool down) {

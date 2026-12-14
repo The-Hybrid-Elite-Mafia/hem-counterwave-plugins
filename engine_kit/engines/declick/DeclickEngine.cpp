@@ -1,4 +1,4 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1). PRIVATE BUILD CHANGES: gap-method choice (marked "PRIVATE BUILD").
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "engines/declick/DeclickEngine.h"
 
@@ -20,9 +20,10 @@ std::vector<ParameterSpec> makeSpecs() {
         {"ar_order", "AR model order", Unit::Count, 8.0, 96.0, 32.0, "Order p of the autoregressive model."},
         {"max_click_ms", "Maximum click length", Unit::Milliseconds, 0.1, 10.0, 2.0,
          "Longer suspect regions are treated as musical transients and left alone."},
-        {"method", "Reconstruction method", Unit::Count, 0.0, 2.0, 0.0,
+        {"method", "Reconstruction method", Unit::Count, 0.0, 3.0, 0.0,
          "0 = LSAR (Janssen), 1 = forward/backward AR, 2 = compete: per-gap holdout referee picks among cubic Hermite, "
-         "LSAR, Janssen iterative and sparse DCT, and keeps the original when the defect is within the model's own error."},
+         "LSAR, Janssen iterative and sparse DCT, and keeps the original when the defect is within the model's own error. "
+         "3 (PRIVATE BUILD) = compete with forward/backward AR added as a contender."},
         {"context_ms", "AR context per side", Unit::Milliseconds, 2.0, 100.0, 12.0,
          "Clean audio used on each side of a gap to estimate the AR model."},
         {"repair_zc_ticks", "Repair zero-crossing ticks (HEM-AG-0001)", Unit::Count, 0.0, 1.0, 0.0,
@@ -193,7 +194,9 @@ std::expected<ProcessReport, std::string> DeclickEngine::process(const AudioBuff
     const double sr = in.sampleRate();
     const std::size_t maxLen = std::max<std::size_t>(1, toSamples(Milliseconds{params_.at("max_click_ms")}, Hertz{sr}));
     const double methodParam = params_.at("method");
-    const bool compete = methodParam == 2.0;
+    const bool compete = methodParam == 2.0 || methodParam == 3.0;
+    ArbiterConfig arbiter; // PRIVATE BUILD: method 3 adds forward/backward AR to the referee's contenders
+    if (methodParam == 3.0) arbiter.contenders.push_back(Method::ForwardBackwardAr);
     const Method method = methodParam == 0.0 ? Method::Lsar : Method::ForwardBackwardAr;
     const std::size_t order = static_cast<std::size_t>(params_.at("ar_order"));
     const std::size_t ctx = toSamples(Milliseconds{params_.at("context_ms")}, Hertz{sr});
@@ -220,7 +223,7 @@ std::expected<ProcessReport, std::string> DeclickEngine::process(const AudioBuff
             GapRequest req{e.start, e.length, order, ctx};
             GapResult g;
             if (compete) {
-                auto verdict = arbitrateGap(x, mask, req);
+                auto verdict = arbitrateGap(x, mask, req, arbiter);
                 if (verdict.ok && verdict.abstained) {
                     ++rep.eventsSkipped;
                     rep.notes.push_back("abstained at sample " + std::to_string(e.start) + ": " + verdict.reason);

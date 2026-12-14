@@ -25,6 +25,9 @@ enum ParamId : Steinberg::Vst::ParamID {
     kParamMonitor,      // MONITOR: 0 = restored, 1 = removed (restored - original)
     kParamAnalyze,      // ANALYZE button (momentary)
     kParamRender,       // RENDER button (momentary)
+    // ---- PRIVATE BUILD (Steve's PC only; not in the free release)
+    kParamGapMethod,    // GAP METHOD: LSAR (app) / FWD-BWD AR / REFEREE / REFEREE + FWD-BWD (list of 4)
+    kParamAiRecipe,     // AI REBUILD: OFF / VOCALS / GUITAR / BASS / KEYS / SYNTH / ORCHESTRAL / DRUMS / PERCUSSION (list of 9)
     // ---- read-only values the processor reports (measured)
     kOutState = 100,    // State as index / 8
     kOutCaptured,       // captured seconds / 600
@@ -43,8 +46,13 @@ inline double gainNormFromDb(double db) { return (db - kGainMinDb) / (kGainMaxDb
 // Message ids between controller and processor (UI thread only).
 inline constexpr const char* kMsgSnapshotRequest = "HEMRenderSnapReq";
 inline constexpr const char* kMsgSnapshot = "HEMRenderSnap";
+inline constexpr const char* kMsgAiPack = "HEMRenderAiPack"; // PRIVATE BUILD: "path" (UTF-8 bytes), controller <-> processor
 
-static const Steinberg::FUID kProcessorUID(0x48454D31, 0x43575245, 0x4E445231, 0x50524F43); // "HEM1" "CWRE" "NDR1" "PROC"
-static const Steinberg::FUID kControllerUID(0x48454D31, 0x43575245, 0x4E445231, 0x43545231);
+// PRIVATE BUILD list parameters (normalized value <-> index)
+inline int listIndex(double norm, int count) { return std::clamp(static_cast<int>(std::lround(std::clamp(norm, 0.0, 1.0) * (count - 1))), 0, count - 1); }
+inline double listNorm(int index, int count) { return count > 1 ? static_cast<double>(index) / (count - 1) : 0.0; }
+
+static const Steinberg::FUID kProcessorUID(0x48454D31, 0x43575245, 0x4E445031, 0x50524F43); // "HEM1" "CWRE" "NDP1" "PROC" (PRIVATE BUILD: own IDs)
+static const Steinberg::FUID kControllerUID(0x48454D31, 0x43575245, 0x4E445031, 0x43545231); // PRIVATE BUILD
 
 } // namespace hem::render

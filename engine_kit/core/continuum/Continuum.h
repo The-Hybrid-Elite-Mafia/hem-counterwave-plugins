@@ -1,4 +1,4 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1). PRIVATE BUILD CHANGES: gap-method choice (marked "PRIVATE BUILD").
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #pragma once
 // HEM Continuum (spec Module 27, Section 2): continuous full-song restoration coordinator.
@@ -56,6 +56,10 @@ struct Settings {
     dna::Settings dna;                // Musical DNA profile and user overrides
     budget::Level budget = budget::Level::Normal; // Phase R correction budget (cumulative damage prevention); Off = DNA only
     std::optional<budget::Limits> budgetLimits;   // custom limits (default: Limits::forLevel(budget))
+    // PRIVATE BUILD (HEM Render private, not in the app): click-gap rebuild method for the declick slot.
+    // 0 = LSAR (app default), 1 = forward/backward AR, 2 = per-gap referee among the app's contenders,
+    // 3 = per-gap referee with forward/backward AR added as a contender.
+    int declickMethod = 0;
 };
 
 struct Action {

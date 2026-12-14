@@ -34,6 +34,7 @@ public:
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
 
     RenderCore& core() noexcept { return *core_; } // tests
+    Settings settingsForTest() const noexcept { return currentSettings(); } // tests (PRIVATE BUILD state check)
 
 private:
     Settings currentSettings() const noexcept;
@@ -42,7 +43,7 @@ private:
 
     std::unique_ptr<RenderCore> core_;
     // parameter values (normalised), written and read on the audio thread; setState may run on the UI thread
-    std::atomic<double> p_[13]{};
+    std::atomic<double> p_[15]{}; // 13 + PRIVATE BUILD gap method, AI recipe
     bool analyzeDown_ = false, renderDown_ = false;
     int outCounter_ = 0;
     double sampleRate_ = 48000.0;

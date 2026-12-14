@@ -21,17 +21,20 @@ struct PanelData {
     virtual ~PanelData() = default;
     virtual double param(Steinberg::Vst::ParamID id) const = 0;
     virtual const Snapshot* snapshot() const = 0;
+    virtual std::string aiPackDir() const { return {}; } // PRIVATE BUILD
 };
 
 class RenderScreen;
 class RenderScope;
 class RenderWave;
 class RenderMeters;
+class ChipSelector; // PRIVATE BUILD
+class ChipButton;   // PRIVATE BUILD
 
 // The faceplate: background, controls and live displays. Built by the editor, and by the snapshot tool (offscreen).
 struct RenderPanel {
     VSTGUI::CViewContainer* root = nullptr; // owned by whoever adds it to a frame (or forgets it)
-    std::array<VSTGUI::CControl*, 13> controls{};
+    std::array<VSTGUI::CControl*, 15> controls{}; // 13 faceplate controls + PRIVATE BUILD GAP METHOD, AI REBUILD
     hem::ui::LampButton* analyze = nullptr;
     hem::ui::LampButton* render = nullptr;
     hem::ui::NotBuiltKnob* space = nullptr;
@@ -39,6 +42,7 @@ struct RenderPanel {
     RenderScope* scope = nullptr;
     RenderWave* wave = nullptr;
     RenderMeters* meters = nullptr;
+    ChipButton* aiPack = nullptr; // PRIVATE BUILD
 
     static RenderPanel build(const PanelData& data, VSTGUI::IControlListener* listener);
     // Pulls the current values into every view (controls, lamps, screens, meters). blink = lamp blink phase.
@@ -64,6 +68,7 @@ public:
     // PanelData
     double param(Steinberg::Vst::ParamID id) const override;
     const Snapshot* snapshot() const override;
+    std::string aiPackDir() const override;
 
 private:
     void onTimer();

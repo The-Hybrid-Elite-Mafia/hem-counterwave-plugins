@@ -1,4 +1,4 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1). PRIVATE BUILD CHANGES: gap-method choice (marked "PRIVATE BUILD").
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "core/continuum/Continuum.h"
 
@@ -209,12 +209,15 @@ std::expected<SlotRun, std::string> detectSlot(const std::string& id, const Audi
     return r;
 }
 
-std::expected<AudioBuffer, std::string> processSlot(const std::string& id, const AudioBuffer& y, SlotRun& run) {
+std::expected<AudioBuffer, std::string> processSlot(const std::string& id, const AudioBuffer& y, SlotRun& run, const Settings& s) {
     if (id == "spectral") return run.candidate;
     auto eng = makeEngine(id);
     if (auto c = eng->configure(y.sampleRate(), y.channels()); !c) return std::unexpected(id + ": " + c.error());
     if (id == "stereo") (void)eng->setParameter("apply_fixes", 1.0);
     else (void)eng->setParameter("strength", 100.0);
+    if (id == "declick" && s.declickMethod != 0) // PRIVATE BUILD: gap method choice
+        if (auto m = eng->setParameter("method", static_cast<double>(std::clamp(s.declickMethod, 0, 3))); !m)
+            return std::unexpected(id + ": " + m.error());
     eng->setBypassed(false);
     AudioBuffer out;
     auto rep = eng->process(y, run.approved, out);
@@ -528,7 +531,7 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
             R.stages.push_back(std::move(st));
             continue;
         }
-        auto cand = processSlot(a.id, y, *run);
+        auto cand = processSlot(a.id, y, *run, s);
         if (!cand) return std::unexpected(cand.error());
         const auto w = slotTrajectory(info, run->approved, N, fs, s.strength * slotStrengthOf(s, a.id));
         st.frameWeight = frameMax(w, T, hop);

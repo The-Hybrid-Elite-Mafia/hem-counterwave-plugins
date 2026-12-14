@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 
 namespace hem::render {
 
@@ -30,12 +31,16 @@ public:
     void setSnapshotListener(std::function<void()> fn) { onSnapshot_ = std::move(fn); }
     // starts a host edit gesture for a parameter and sets it (used by the momentary buttons)
     void pressButton(Steinberg::Vst::ParamID id, bool down);
+    // PRIVATE BUILD: AI pack folder (UTF-8), kept with the project and sent to the processor
+    void setAiPackDir(const std::string& dir);
+    const std::string& aiPackDir() const noexcept { return aiPackDir_; }
 
 private:
     Snapshot snap_;
     std::uint64_t rev_ = 0;
     bool haveSnap_ = false;
     std::function<void()> onSnapshot_;
+    std::string aiPackDir_;
 };
 
 } // namespace hem::render

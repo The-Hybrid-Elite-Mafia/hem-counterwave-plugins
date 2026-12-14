@@ -89,8 +89,15 @@ add_library(cw_engines STATIC
   ${CW_DIR}/engines/hum/HumNull.cpp
   ${CW_DIR}/engines/stereo/StereoPhase.cpp
   ${CW_DIR}/engines/warble/Warble.cpp
+  ${CW_DIR}/engines/neural/AiRebuild.cpp
+  ${CW_DIR}/engines/neural/OrtModel.cpp
 )
 target_include_directories(cw_engines PUBLIC ${CW_DIR})
+# PRIVATE BUILD: AI Rebuild. Only the ONNX Runtime C API headers are needed to build (vendored, MIT, v1.32.0); the
+# runtime library itself is loaded at run time from the AI pack folder on Steve's PC, never linked.
+target_include_directories(cw_engines PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party/onnxruntime-1.32.0/include)
+target_compile_definitions(cw_engines PRIVATE CW_HAVE_ORT_HEADERS=1)
+target_compile_definitions(cw_engines PUBLIC HEM_PRIVATE_BUILD=1)
 target_compile_definitions(cw_engines PUBLIC CW_VERSION="1.1.1")
 set_source_files_properties(${CW_DIR}/core/competition/Competition.cpp PROPERTIES COMPILE_DEFINITIONS
   "CW_GIT_COMMIT=\"959786ce4758\";CW_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\"")
@@ -132,6 +139,7 @@ add_executable(hem_plugin_tests
   ${CW_DIR}/tests/TestMain.cpp
   tests/AllocCounter.cpp
   tests/test_render_core.cpp
+  tests/test_render_private.cpp
 )
 target_link_libraries(hem_plugin_tests PRIVATE hem_render_core)
 target_include_directories(hem_plugin_tests PRIVATE tests)

@@ -1,6 +1,6 @@
 # HEM CounterWave Render - VST3 effect (offline clip restoration: capture, Analyze, approve, Render).
 # Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
-set(target HEM_CounterWave_Render)
+set(target HEM_CounterWave_Render_Private) # PRIVATE BUILD: own bundle name so it sits beside the free Render
 smtg_add_vst3plugin(${target} SOURCES_LIST
   source/RenderProcessor.cpp
   source/RenderController.cpp
@@ -39,7 +39,8 @@ add_executable(render_plugin_tests
   ${CW_DIR}/tests/TestMain.cpp
   ${CMAKE_SOURCE_DIR}/tests/test_render_plugin.cpp
   source/RenderProcessor.cpp
-  ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/parameterchanges.cpp)
+  ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/parameterchanges.cpp
+  ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp)
 target_include_directories(render_plugin_tests PRIVATE source)
 target_link_libraries(render_plugin_tests PRIVATE sdk hem_render_core)
 add_test(NAME render_plugin_tests COMMAND render_plugin_tests)

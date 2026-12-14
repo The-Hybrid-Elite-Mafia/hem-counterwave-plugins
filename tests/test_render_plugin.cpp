@@ -10,10 +10,13 @@
 #include "core/continuum/Continuum.h"
 #include "core/validation/Validation.h"
 
+#include "base/source/fstreamer.h"
+#include "public.sdk/source/common/memorystream.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <chrono>
+#include <cstdio>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -149,6 +152,7 @@ std::string analyzeWith(Host& h, const cw::AudioBuffer& x, std::int64_t start) {
         if (s == State::PlanReady || s == State::Failed || (s == State::Captured && h.proc->core().snapshot().planText.size() > 0)) break;
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
+    std::printf("    analyze -> state %d, status: %s\n", static_cast<int>(h.proc->core().state()), h.proc->core().snapshot().status.c_str());
     return h.proc->core().snapshot().planText;
 }
 } // namespace
@@ -284,4 +288,45 @@ TEST(plugin_clean_mode_and_budget_guard_reach_continuum) {
     auto plan = cw::continuum::analyze(x, a);
     CHECK(plan.has_value());
     CHECK(planText == cw::continuum::toPlainText(*plan));
+}
+
+// PRIVATE BUILD: GAP METHOD, AI REBUILD and the AI pack folder are host parameters / project state, and they survive a
+// save + reload; a version-1 project (the free Render's layout) still loads with both new controls off.
+TEST(private_gap_ai_and_pack_folder_round_trip_through_state) {
+    Host a;
+    a.set(kParamGapMethod, listNorm(3, kGapMethods));
+    a.set(kParamAiRecipe, listNorm(2, kAiChoices));
+    a.set(kParamDepth, 0.7);
+    a.runSilence(1);
+    const std::string dir = "C:/Users/Steve/AI Rebuild \xc3\xa9";
+    a.proc->core().setAiPackDir(dir);
+    CHECK(a.proc->settingsForTest().gapMethod == 3);
+    CHECK(a.proc->settingsForTest().aiRecipe == 2);
+    auto* mem = new MemoryStream();
+    CHECK(a.proc->getState(mem) == kResultOk);
+    int64 pos = 0;
+    mem->seek(0, IBStream::kIBSeekSet, &pos);
+    Host b;
+    CHECK(b.proc->setState(mem) == kResultOk);
+    CHECK(b.proc->settingsForTest().gapMethod == 3);
+    CHECK(b.proc->settingsForTest().aiRecipe == 2);
+    CHECK(std::abs(b.proc->settingsForTest().depth - 0.7) < 1e-9);
+    CHECK(b.proc->core().aiPackDir() == dir);
+    mem->release();
+
+    // version 1 layout: 13 values, no folder
+    auto* v1 = new MemoryStream();
+    {
+        IBStreamer w(v1, kLittleEndian);
+        w.writeInt32u(1);
+        w.writeInt32(13);
+        for (int i = 0; i < 13; ++i) w.writeDouble(i == kParamGain ? 0.5 : (i == kParamGuard ? 1.0 : 0.0));
+    }
+    v1->seek(0, IBStream::kIBSeekSet, &pos);
+    Host c;
+    CHECK(c.proc->setState(v1) == kResultOk);
+    CHECK(c.proc->settingsForTest().gapMethod == 0);
+    CHECK(c.proc->settingsForTest().aiRecipe == 0);
+    CHECK(c.proc->core().aiPackDir().empty());
+    v1->release();
 }

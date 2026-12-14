@@ -1,16 +1,12 @@
-# HEM CounterWave Plugins - Windows x64 VST3 build + verification (and a Linux test run).
+# HEM CounterWave Render Private - Windows x64 build of the PRIVATE Render (gap method + AI Rebuild) for Steve's own PC.
 # Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
-name: build
+# This branch is temporary: it is built once, the zip is copied off, and the branch is deleted.
+name: build-private
 
 on:
   push:
-    branches: [main]
+    branches: [private-build]
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Commit the Windows zip to installers/<version>/ on main"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -20,7 +16,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     permissions:
-      contents: write   # only used by the publish step (manual run with publish = true)
+      contents: write   # commits the zip back to this branch after every test passed
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,69 +28,37 @@ jobs:
       - name: Configure (MSVC x64, Ninja, AVX2, Release with debug symbols for crash stacks)
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHEM_ENABLE_AVX2=ON "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF"
       - name: Build
-        run: cmake --build build --parallel --target HEM_CounterWave_Render HEM_Sibilance_Zero HEM_Hum_Null HEM_Resonance_Guard HEM_Haze_Clean HEM_Declip_Live HEM_Analysis_Meters hem_plugin_tests render_plugin_tests sibilance_core_tests sibilance_plugin_tests hum_core_tests humnull_plugin_tests resonance_core_tests resonance_plugin_tests haze_core_tests haze_plugin_tests declip_core_tests declip_plugin_tests analysis_core_tests analysis_plugin_tests validator hem_render_tool
-      - name: Tests (app engine vs plugin, bit identity, real-time safety, every control wired, VST3 validator)
-        run: ctest --test-dir build -C Release --output-on-failure --timeout 3000
+        run: cmake --build build --parallel --target HEM_CounterWave_Render_Private hem_plugin_tests render_plugin_tests validator
+      - name: Tests (gap methods vs engine, AI Rebuild fail-safe, every control wired, state, VST3 validator)
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 3000 -R "^(hem_plugin_tests|render_plugin_tests|render_vst3_validator)$"
       - name: Crash stack (only when a test failed)
         if: failure()
         shell: pwsh
         run: |
           $cdb = Get-ChildItem -Recurse -Filter cdb.exe "C:\Program Files (x86)\Windows Kits\10\Debuggers" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "x64" } | Select-Object -First 1
           $v = Get-ChildItem -Recurse -Filter validator.exe build | Select-Object -First 1
-          foreach ($b in Get-ChildItem -Directory build\VST3\Release\*.vst3) {
-            Write-Host "=== $($b.Name)"
-            & $cdb.FullName -G -y "srv*;build\bin;build\VST3\Release" -c "g; .lines -e; .reload; kb 40; r; q" $v.FullName -e $b.FullName 2>&1 | Select-Object -Last 80
-          }
+          & $cdb.FullName -G -y "srv*;build\bin;build\VST3\Release" -c "g; .lines -e; .reload; kb 40; r; q" $v.FullName -e build\VST3\Release\HEM_CounterWave_Render_Private.vst3 2>&1 | Select-Object -Last 80
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          foreach ($n in "HEM_CounterWave_Render", "HEM_Sibilance_Zero", "HEM_Hum_Null", "HEM_Resonance_Guard", "HEM_Haze_Clean", "HEM_Declip_Live", "HEM_Analysis_Meters") {
-            Copy-Item -Recurse "build\VST3\Release\$n.vst3" "dist\$n.vst3"
-            # a VST3 bundle must be <name>.vst3\Contents\x86_64-win\<name>.vst3 or hosts will not load it
-            foreach ($f in "Contents\x86_64-win\$n.vst3", "Contents\Resources\moduleinfo.json") {
-              if (-not (Test-Path "dist\$n.vst3\$f")) { throw "bundle layout wrong: dist\$n.vst3\$f missing" }
-            }
+          $n = "HEM_CounterWave_Render_Private"
+          Copy-Item -Recurse "build\VST3\Release\$n.vst3" "dist\$n.vst3"
+          foreach ($f in "Contents\x86_64-win\$n.vst3", "Contents\Resources\moduleinfo.json") {
+            if (-not (Test-Path "dist\$n.vst3\$f")) { throw "bundle layout wrong: dist\$n.vst3\$f missing" }
           }
-          $t = Get-ChildItem -Recurse -Filter HEM_CounterWave_Render_Tool.exe build | Select-Object -First 1
-          Copy-Item $t.FullName dist\
-          Compress-Archive -Path dist\* -DestinationPath HEM_CounterWave_Plugins_win64.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: HEM_CounterWave_Plugins_win64
-          path: HEM_CounterWave_Plugins_win64.zip
-      - name: Publish the zip to installers/<version>/ (manual run with publish = true, after every test passed)
-        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+          Compress-Archive -Path dist\* -DestinationPath HEM_CounterWave_Render_Private_win64.zip
+      - name: Commit the zip to this branch (after every test passed)
         shell: pwsh
         run: |
-          $h = Get-Content shared\common\version.h -Raw
-          $v = "{0}.{1}.{2}" -f ([regex]::Match($h, 'MAJOR_VERSION_INT (\d+)').Groups[1].Value), ([regex]::Match($h, 'SUB_VERSION_INT (\d+)').Groups[1].Value), ([regex]::Match($h, 'RELEASE_NUMBER_INT (\d+)').Groups[1].Value)
-          $d = "installers\$v"
+          $d = "private-out"
           New-Item -ItemType Directory -Force $d | Out-Null
-          Copy-Item HEM_CounterWave_Plugins_win64.zip $d\
-          $sum = (Get-FileHash "$d\HEM_CounterWave_Plugins_win64.zip" -Algorithm SHA256).Hash.ToLower()
-          "$sum  HEM_CounterWave_Plugins_win64.zip" | Out-File -Encoding ascii "$d\SHA256SUMS.txt"
-          "Built by GitHub Actions run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA (MSVC x64, all tests and the VST3 validator passed)." | Out-File -Encoding ascii "$d\BUILD_INFO.txt"
+          Copy-Item HEM_CounterWave_Render_Private_win64.zip $d\
+          $sum = (Get-FileHash "$d\HEM_CounterWave_Render_Private_win64.zip" -Algorithm SHA256).Hash.ToLower()
+          "$sum  HEM_CounterWave_Render_Private_win64.zip" | Out-File -Encoding ascii "$d\SHA256SUMS.txt"
+          "Built by GitHub Actions run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA (MSVC x64, private Render tests and the VST3 validator passed)." | Out-File -Encoding ascii "$d\BUILD_INFO.txt"
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add $d
-          git commit -m "Windows installer $v from $($env:GITHUB_SHA.Substring(0,7)) [skip ci]"
-          git pull --rebase origin main
-          git push origin HEAD:main
-
-  linux:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install build packages
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q ninja-build libx11-xcb-dev libxcb-util-dev libxcb-cursor-dev libxcb-xkb-dev libxcb-keysyms1-dev \
-            libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libcairo2-dev libgtkmm-3.0-dev libfreetype6-dev libpango1.0-dev
-      - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-      - name: Build
-        run: cmake --build build --parallel && cmake --build build --target validator
-      - name: Tests
-        run: ctest --test-dir build --output-on-failure --timeout 3000
+          git commit -m "Private Render zip from $($env:GITHUB_SHA.Substring(0,7)) [skip ci]"
+          git push origin HEAD:private-build

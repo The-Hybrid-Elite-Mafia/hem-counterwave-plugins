@@ -9,7 +9,7 @@
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 
-#define stringPluginName "HEM CounterWave Render"
+#define stringPluginName "HEM CounterWave Render Private" // PRIVATE BUILD
 
 using namespace Steinberg::Vst;
 

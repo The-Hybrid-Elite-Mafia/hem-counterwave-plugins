@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -19,10 +20,10 @@ using namespace Steinberg::Vst;
 namespace hem::render {
 
 namespace {
-constexpr int kNumControls = 13;
-constexpr uint32 kStateVersion = 1;
+constexpr int kNumControls = 15;  // 13 + PRIVATE BUILD gap method and AI recipe
+constexpr uint32 kStateVersion = 2; // 2 = + AI pack folder (UTF-8)
 // default (normalised) values: everything dead flat. Gain 0 dB = 0.5, Budget Guard on.
-constexpr double kDefaults[kNumControls] = {0, 0, 0, 0, 0, 0, 0, 0.5, 1.0, 0, 0, 0, 0};
+constexpr double kDefaults[kNumControls] = {0, 0, 0, 0, 0, 0, 0, 0.5, 1.0, 0, 0, 0, 0, 0, 0};
 } // namespace
 
 RenderProcessor::RenderProcessor() : core_(std::make_unique<RenderCore>()) {
@@ -84,6 +85,8 @@ Settings RenderProcessor::currentSettings() const noexcept {
     s.deep = p_[kParamDeep].load(std::memory_order_relaxed) > 0.5;
     s.depth = p_[kParamDepth].load(std::memory_order_relaxed);
     s.budgetGuard = p_[kParamGuard].load(std::memory_order_relaxed) > 0.5;
+    s.gapMethod = listIndex(p_[kParamGapMethod].load(std::memory_order_relaxed), kGapMethods);
+    s.aiRecipe = listIndex(p_[kParamAiRecipe].load(std::memory_order_relaxed), kAiChoices);
     return s;
 }
 
@@ -194,6 +197,13 @@ tresult PLUGIN_API RenderProcessor::setState(IBStream* state) {
         // buttons are momentary: never restore them pressed
         if (i < kNumControls && i != kParamAnalyze && i != kParamRender) p_[i].store(std::clamp(v, 0.0, 1.0));
     }
+    if (version >= 2) { // PRIVATE BUILD: AI pack folder
+        int32 len = 0;
+        if (s.readInt32(len) && len > 0 && len < 32768) {
+            std::string dir(static_cast<std::size_t>(len), '\0');
+            if (state->read(dir.data(), len, nullptr) == kResultOk) core_->setAiPackDir(dir);
+        }
+    }
     return kResultOk;
 }
 
@@ -206,6 +216,9 @@ tresult PLUGIN_API RenderProcessor::getState(IBStream* state) {
         const bool button = i == kParamAnalyze || i == kParamRender;
         s.writeDouble(button ? 0.0 : p_[i].load());
     }
+    const std::string dir = core_->aiPackDir(); // PRIVATE BUILD
+    s.writeInt32(static_cast<int32>(dir.size()));
+    if (!dir.empty()) state->write(const_cast<char*>(dir.data()), static_cast<int32>(dir.size()), nullptr);
     return kResultOk;
 }
 
@@ -224,6 +237,13 @@ tresult PLUGIN_API RenderProcessor::notify(IMessage* message) {
             sendMessage(reply);
             reply->release();
         }
+        return kResultOk;
+    }
+    if (std::strcmp(message->getMessageID(), kMsgAiPack) == 0) { // PRIVATE BUILD: the editor chose the AI pack folder
+        const void* data = nullptr;
+        uint32 size = 0;
+        if (message->getAttributes() && message->getAttributes()->getBinary("path", data, size) == kResultOk)
+            core_->setAiPackDir(data && size ? std::string(static_cast<const char*>(data), size) : std::string());
         return kResultOk;
     }
     return AudioEffect::notify(message);

@@ -98,6 +98,7 @@ int main(int argc, char** argv) {
     rd.p[kParamDepth] = s.depth;
     rd.p[kParamGain] = 0.5;
     rd.p[kParamGuard] = 1.0;
+    rd.p[kParamGapMethod] = listNorm(1, kGapMethods); // PRIVATE BUILD: show a chip lit (display only)
     rd.p[kOutState] = static_cast<double>(static_cast<int>(core.state())) / 8.0;
     rd.p[kOutCaptured] = static_cast<double>(core.capturedFrames()) / 48000.0 / kMaxCaptureSeconds;
     rd.p[kOutDnaPass] = core.meter(0);

@@ -3,12 +3,14 @@
 #include "RenderCore.h"
 
 #include "core/numerics/Fft.h"
+#include "engines/neural/AiRebuild.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <complex>
 #include <cstring>
+#include <filesystem>
 
 namespace hem::render {
 
@@ -19,7 +21,8 @@ constexpr const char* kUnusedSlots[] = {"decrackle", "dethump", "defizz", "warbl
 } // namespace
 
 bool sameSettings(const Settings& a, const Settings& b) noexcept {
-    return a.depth == b.depth && a.slot == b.slot && a.deep == b.deep && a.budgetGuard == b.budgetGuard;
+    return a.depth == b.depth && a.slot == b.slot && a.deep == b.deep && a.budgetGuard == b.budgetGuard && a.gapMethod == b.gapMethod &&
+           a.aiRecipe == b.aiRecipe;
 }
 
 const char* slotId(int slot) noexcept { return (slot >= 0 && slot < kSlotCount) ? kSlotIds[slot] : ""; }
@@ -251,6 +254,8 @@ void RenderCore::storeRequestSettings(const Settings& s) noexcept {
     for (int i = 0; i < kSlotCount; ++i) reqSlot_[static_cast<std::size_t>(i)].store(s.slot[static_cast<std::size_t>(i)], std::memory_order_relaxed);
     reqDeep_.store(s.deep, std::memory_order_relaxed);
     reqGuard_.store(s.budgetGuard, std::memory_order_relaxed);
+    reqGap_.store(s.gapMethod, std::memory_order_relaxed);
+    reqAi_.store(s.aiRecipe, std::memory_order_relaxed);
 }
 
 Settings RenderCore::loadRequestSettings() const noexcept {
@@ -259,6 +264,8 @@ Settings RenderCore::loadRequestSettings() const noexcept {
     for (int i = 0; i < kSlotCount; ++i) s.slot[static_cast<std::size_t>(i)] = reqSlot_[static_cast<std::size_t>(i)].load(std::memory_order_relaxed);
     s.deep = reqDeep_.load(std::memory_order_relaxed);
     s.budgetGuard = reqGuard_.load(std::memory_order_relaxed);
+    s.gapMethod = reqGap_.load(std::memory_order_relaxed);
+    s.aiRecipe = reqAi_.load(std::memory_order_relaxed);
     return s;
 }
 
@@ -305,6 +312,7 @@ cw::continuum::Settings RenderCore::toContinuum(const Settings& s) {
     c.deepSpectral = s.deep;
     c.allowGenerative = false;
     c.budget = s.budgetGuard ? cw::budget::Level::Normal : cw::budget::Level::Off;
+    c.declickMethod = std::clamp(s.gapMethod, 0, kGapMethods - 1); // PRIVATE BUILD
     for (const char* id : kUnusedSlots) c.skip.insert(id);
     for (int i = 0; i < kSlotCount; ++i) {
         const double v = std::clamp(s.slot[static_cast<std::size_t>(i)], 0.0, 1.0);
@@ -328,6 +336,7 @@ cw::AudioBuffer RenderCore::capturedClip() const {
 }
 
 cw::AudioBuffer RenderCore::restoredClip() const {
+    if (ren_.size() < static_cast<std::size_t>(channels_)) return capturedClip(); // nothing rendered (e.g. a failed job)
     const std::size_t n = capLen_.load(std::memory_order_acquire);
     cw::AudioBuffer b(channels_, n, sampleRate_);
     for (int c = 0; c < channels_; ++c) {
@@ -487,6 +496,33 @@ void RenderCore::runAnalyze(const Settings& s) {
     resetMeters();
     const auto t0 = std::chrono::steady_clock::now();
     const cw::AudioBuffer clip = capturedClip();
+    if (s.aiRecipe > 0 && s.depth > 0.0) { // PRIVATE BUILD: AI REBUILD replaces the DSP modules (as in the app)
+        Snapshot snap;
+        std::string dir;
+        const std::string problem = aiPackProblem(s.aiRecipe, &dir);
+        const auto& rec = cw::neural::recipes()[static_cast<std::size_t>(std::clamp(s.aiRecipe, 1, kAiChoices - 1) - 1)];
+        std::string steps;
+        for (const auto& st : rec.steps) steps += (steps.empty() ? "" : ", ") + st.label;
+        snap.planText = "AI REBUILD (" + rec.name + "): " + steps + "\nAI pack folder: " + (dir.empty() ? std::string("(not found)") : dir) +
+                        "\nThe DSP modules are not run on this clip while AI REBUILD is on (as in the app's stem session).";
+        if (!problem.empty()) {
+            snap.status = "AI REBUILD can't run: " + problem;
+            snap.planText += "\nProblem: " + problem;
+        } else {
+            snap.actionsProposed = 1;
+            char buf[200];
+            std::snprintf(buf, sizeof buf, "Plan: AI REBUILD (%s) on a %.1f s clip. Press RENDER to approve and render.", rec.name.c_str(),
+                          clip.durationSeconds());
+            snap.status = buf;
+        }
+        analyzedWith_ = s;
+        publishVisuals(clip, nullptr, snap);
+        std::lock_guard lk(mtx_);
+        snap_ = std::move(snap);
+        havePlan_ = problem.empty();
+        state_.store(static_cast<int>(problem.empty() ? State::PlanReady : State::Captured), std::memory_order_release);
+        return;
+    }
     const auto cs = toContinuum(s);
     auto plan = cw::continuum::analyze(clip, cs);
     Snapshot snap;
@@ -525,6 +561,10 @@ void RenderCore::runAnalyze(const Settings& s) {
 void RenderCore::runRender(const Settings& s) {
     const auto t0 = std::chrono::steady_clock::now();
     const cw::AudioBuffer clip = capturedClip();
+    if (s.aiRecipe > 0 && s.depth > 0.0) {
+        runAiRender(s, clip, t0);
+        return;
+    }
     const auto cs = toContinuum(s);
     cw::continuum::Plan plan;
     {
@@ -560,15 +600,7 @@ void RenderCore::runRender(const Settings& s) {
         return;
     }
     const cw::AudioBuffer& out = res->restored;
-    // state is Rendering: the audio thread does not read ren_ now
-    ren_.clear();
-    for (int c = 0; c < channels_; ++c) {
-        const auto& src = out.channel(std::min(c, out.channels() - 1));
-        ren_.emplace_back(new float[out.frames()]);
-        float* dst = ren_.back().get();
-        for (std::size_t i = 0; i < out.frames(); ++i) dst[i] = static_cast<float>(src[i]);
-    }
-    renLen_ = out.frames();
+    storeRendered(out);
     int proposed = 0, kept = 0;
     for (const auto& a : plan.actions) proposed += a.approved ? 1 : 0;
     for (const auto& st : res->stages) kept += st.status.rfind("kept", 0) == 0 ? 1 : 0;
@@ -605,6 +637,104 @@ void RenderCore::runRender(const Settings& s) {
     std::lock_guard lk(mtx_);
     snap_ = std::move(snap);
     plan_ = std::move(plan);
+    state_.store(static_cast<int>(State::Rendered), std::memory_order_release);
+}
+
+void RenderCore::storeRendered(const cw::AudioBuffer& out) {
+    // state is Rendering: the audio thread does not read ren_ now
+    ren_.clear();
+    for (int c = 0; c < channels_; ++c) {
+        const auto& src = out.channel(std::min(c, out.channels() - 1));
+        ren_.emplace_back(new float[out.frames()]);
+        float* dst = ren_.back().get();
+        for (std::size_t i = 0; i < out.frames(); ++i) dst[i] = static_cast<float>(src[i]);
+    }
+    renLen_ = out.frames();
+}
+
+// ================================================================================================ PRIVATE BUILD: AI REBUILD
+void RenderCore::setAiPackDir(const std::string& dir) {
+    std::lock_guard lk(mtx_);
+    aiPackDir_ = dir;
+}
+
+std::string RenderCore::aiPackDir() const {
+    std::lock_guard lk(mtx_);
+    return aiPackDir_;
+}
+
+std::string RenderCore::aiPackProblem(int aiRecipe, std::string* usedDir) const {
+    const std::string want = aiPackDir(); // UTF-8 (from the editor's folder chooser / the saved project)
+    const std::filesystem::path dir = cw::neural::findPackDir(std::filesystem::path(std::u8string(want.begin(), want.end())));
+    if (usedDir) {
+        const std::u8string u = dir.u8string();
+        *usedDir = std::string(u.begin(), u.end());
+    }
+    if (dir.empty()) return "no AI pack folder found (choose it with AI PACK, or set CW_AI_PACK)";
+    if (aiRecipe < 1 || aiRecipe >= kAiChoices) return "AI REBUILD is off";
+    return cw::neural::packProblem(dir, &cw::neural::recipes()[static_cast<std::size_t>(aiRecipe - 1)]);
+}
+
+void RenderCore::runAiRender(const Settings& s, const cw::AudioBuffer& clip, std::chrono::steady_clock::time_point t0) {
+    const auto& rec = cw::neural::recipes()[static_cast<std::size_t>(std::clamp(s.aiRecipe, 1, kAiChoices - 1) - 1)];
+    std::string dir;
+    const std::string problem = aiPackProblem(s.aiRecipe, &dir);
+    const auto fail = [&](const std::string& why) {
+        Snapshot snap;
+        snap.status = "AI REBUILD failed: " + why;
+        publishVisuals(clip, nullptr, snap);
+        std::lock_guard lk(mtx_);
+        snap_ = std::move(snap);
+        state_.store(static_cast<int>(State::Failed), std::memory_order_release);
+    };
+    if (!problem.empty()) return fail(problem);
+    auto loader = cw::neural::openPack(std::filesystem::path(std::u8string(dir.begin(), dir.end())));
+    if (!loader) return fail(loader.error());
+    cw::AudioBuffer rebuilt;
+    auto rep = cw::neural::rebuildStem(clip, rec, *loader, rebuilt, [this](double f, const std::string& text) {
+        std::lock_guard lk(mtx_);
+        char b[200];
+        std::snprintf(b, sizeof b, "AI REBUILD %.0f %%: %s", 100.0 * f, text.c_str());
+        snap_.status = b;
+    });
+    if (!rep) return fail(rep.error());
+    if (rep->rejected) // the app's safety catch: the model did not recognise its instrument
+        return fail("the " + rec.name + " model removed the audio (more than 10 dB quieter), so nothing was changed. Pick the right stem type.");
+    // RESTORATION DEPTH mixes the rebuild in: 0 = the clip, 100 % = the app's AI Rebuild output
+    const double w = std::clamp(s.depth, 0.0, 1.0);
+    cw::AudioBuffer out = clip;
+    if (w > 0.0)
+        for (int c = 0; c < out.channels(); ++c) {
+            auto& y = out.channel(c);
+            const auto& r = rebuilt.channel(c);
+            for (std::size_t i = 0; i < y.size(); ++i) y[i] = w >= 1.0 ? r[i] : y[i] + w * (r[i] - y[i]);
+        }
+    storeRendered(out);
+    Snapshot snap;
+    double eIn = 0.0, eD = 0.0;
+    for (int c = 0; c < clip.channels(); ++c)
+        for (std::size_t i = 0; i < clip.frames(); ++i) {
+            const double x = clip.channel(c)[i], d = out.channel(c)[i] - x;
+            eIn += x * x;
+            eD += d * d;
+        }
+    snap.actionsProposed = 1;
+    snap.stagesKept = 1;
+    snap.changeDbReSong = eD > 0 && eIn > 0 ? 10.0 * std::log10(eD / eIn) : -400.0;
+    snap.planText = "AI REBUILD (" + rec.name + ") from " + dir + "\n" + cw::neural::toPlainText(*rep) +
+                    "\nMusical DNA and the Correction Budget do not judge AI-rebuilt audio (as in the app).";
+    snap.jobMs = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+    char buf[256];
+    std::snprintf(buf, sizeof buf, "Rendered with AI REBUILD (%s) at %.0f %%: change %.1f dB re clip, %.0f s. Play the clip to hear it.", rec.name.c_str(),
+                  100.0 * w, snap.changeDbReSong, rep->seconds);
+    snap.status = buf;
+    meters_[0].store(0.0f, std::memory_order_relaxed);
+    meters_[1].store(0.0f, std::memory_order_relaxed);
+    meters_[2].store(0.0f, std::memory_order_relaxed);
+    meters_[3].store(static_cast<float>(snap.changeDbReSong), std::memory_order_relaxed);
+    publishVisuals(clip, &out, snap);
+    std::lock_guard lk(mtx_);
+    snap_ = std::move(snap);
     state_.store(static_cast<int>(State::Rendered), std::memory_order_release);
 }
 
