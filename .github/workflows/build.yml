@@ -16,21 +16,16 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: Configure (newest Visual Studio on the runner, x64, AVX2)
-        run: cmake -S . -B build -A x64 -DHEM_ENABLE_AVX2=ON
+      - name: Set up the MSVC x64 command line
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Configure (MSVC x64, Ninja, AVX2)
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHEM_ENABLE_AVX2=ON
       - name: Build
-        run: cmake --build build --config Release --parallel --target HEM_CounterWave_Render hem_plugin_tests render_plugin_tests validator hem_render_tool
-      - name: Core tests (app engine vs plugin core, bit identity, real-time safety)
-        run: build\Release\hem_plugin_tests.exe
-      - name: Host simulation tests (every control wired)
-        run: build\bin\Release\render_plugin_tests.exe
-      - name: Steinberg VST3 validator
-        shell: pwsh
-        run: |
-          $v = Get-ChildItem -Recurse -Filter validator.exe build | Select-Object -First 1
-          $p = Get-ChildItem -Recurse -Directory -Filter "HEM_CounterWave_Render.vst3" build | Select-Object -First 1
-          & $v.FullName -e $p.FullName
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        run: cmake --build build --parallel --target HEM_CounterWave_Render hem_plugin_tests render_plugin_tests sibilance_core_tests validator hem_render_tool
+      - name: Tests (app engine vs plugin, bit identity, real-time safety, every control wired, VST3 validator)
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 3000
       - name: Package
         shell: pwsh
         run: |

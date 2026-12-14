@@ -108,6 +108,15 @@ target_link_libraries(hem_render_tool PRIVATE hem_render_core)
 target_compile_options(hem_render_tool PRIVATE ${HEM_WARNINGS})
 set_target_properties(hem_render_tool PROPERTIES OUTPUT_NAME "HEM_CounterWave_Render_Tool")
 
+add_library(hem_rt STATIC shared/rt/RtFft.cpp)
+target_include_directories(hem_rt PUBLIC shared/rt)
+target_compile_options(hem_rt PRIVATE ${HEM_WARNINGS})
+
+add_library(hem_sibilance_core STATIC plugins/sibilance/source/SibilanceCore.cpp)
+target_include_directories(hem_sibilance_core PUBLIC plugins/sibilance/source)
+target_link_libraries(hem_sibilance_core PUBLIC hem_rt)
+target_compile_options(hem_sibilance_core PRIVATE ${HEM_WARNINGS})
+
 # ---------------------------------------------------------------- tests
 enable_testing()
 add_executable(hem_plugin_tests
@@ -119,6 +128,16 @@ target_link_libraries(hem_plugin_tests PRIVATE hem_render_core)
 target_include_directories(hem_plugin_tests PRIVATE tests)
 target_compile_options(hem_plugin_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME hem_plugin_tests COMMAND hem_plugin_tests)
+
+add_executable(sibilance_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_sibilance_core.cpp
+)
+target_link_libraries(sibilance_core_tests PRIVATE hem_sibilance_core cw_engines)
+target_include_directories(sibilance_core_tests PRIVATE tests)
+target_compile_options(sibilance_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME sibilance_core_tests COMMAND sibilance_core_tests)
 
 # ---------------------------------------------------------------- VST3 plugins
 if(HEM_BUILD_PLUGINS)
