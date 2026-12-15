@@ -1,4 +1,5 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// PRIVATE BUILD CHANGES: Windows runtime load never shows a system error box inside a host (marked "PRIVATE BUILD").
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 // ONNX Runtime backend for the AI Rebuild.
 //
@@ -7,6 +8,7 @@
 // Only the C API header is needed at build time (fetched with the pinned ONNX Runtime release, see CMakeLists.txt).
 #include "engines/neural/AiRebuild.h"
 
+#include <fstream>
 #include <mutex>
 #include <string>
 
@@ -55,9 +57,26 @@ Runtime& runtimeFor(const std::filesystem::path& dir) {
     const auto lib = std::filesystem::absolute(dir / "onnxruntime.dll", absEc);
     // Altered search path: the runtime's own dependencies (the Visual C++ runtime DLLs shipped in the pack) are found
     // next to it.
+    const auto u8 = lib.u8string();
+    const std::string libName(u8.begin(), u8.end());
+    {
+        // PRIVATE BUILD: only hand Windows a real DLL (starts with "MZ"); a damaged file could otherwise make the
+        // loader show a "Bad Image" box that freezes the DAW.
+        std::ifstream f(lib, std::ios::binary);
+        char mz[2] = {0, 0};
+        if (!f || !f.read(mz, 2) || mz[0] != 'M' || mz[1] != 'Z') {
+            rt.error = "could not load " + libName + " (missing, or not a Windows DLL)";
+            return rt;
+        }
+    }
+    // PRIVATE BUILD: no system error boxes from the loader while it runs inside a host
+    DWORD oldMode = 0;
+    SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &oldMode);
     HMODULE h = LoadLibraryExW(lib.wstring().c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    const DWORD loadErr = h ? 0 : GetLastError();
+    SetThreadErrorMode(oldMode, nullptr);
     if (!h) {
-        rt.error = "could not load " + lib.string() + " (Windows error " + std::to_string(GetLastError()) + ")";
+        rt.error = "could not load " + libName + " (Windows error " + std::to_string(loadErr) + ")";
         return rt;
     }
     getBase = reinterpret_cast<GetApiBaseFn>(reinterpret_cast<void*>(GetProcAddress(h, "OrtGetApiBase")));

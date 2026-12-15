@@ -15,6 +15,7 @@
 #include "core/validation/Validation.h"
 #include "engines/neural/AiRebuild.h"
 
+#include <cstdio>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -25,6 +26,11 @@ using hem::render::Settings;
 using hem::render::State;
 
 namespace {
+// CI logs: print each line as it happens, so a slow or stuck case shows where it is
+const bool kUnbufferedStdout = [] {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    return true;
+}();
 constexpr double kFs = 48000.0;
 
 cw::AudioBuffer f32(cw::AudioBuffer b) {

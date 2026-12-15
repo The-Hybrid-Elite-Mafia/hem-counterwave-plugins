@@ -29,8 +29,19 @@ jobs:
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHEM_ENABLE_AVX2=ON "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF"
       - name: Build
         run: cmake --build build --parallel --target HEM_CounterWave_Render_Private hem_plugin_tests render_plugin_tests validator
-      - name: Tests (gap methods vs engine, AI Rebuild fail-safe, every control wired, state, VST3 validator)
-        run: ctest --test-dir build -C Release --output-on-failure --timeout 3000 -R "^(hem_plugin_tests|render_plugin_tests|render_vst3_validator)$"
+      - name: Private tests (gap methods vs engine, AI Rebuild fail-safe; output shown live)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $env:PYTHONUNBUFFERED = "1"
+          $t = Get-ChildItem -Recurse -Filter hem_plugin_tests.exe build | Select-Object -First 1
+          foreach ($c in "render_", "private_gap", "private_ai") {
+            Write-Host "=== $c"
+            & $t.FullName $c
+            if ($LASTEXITCODE -ne 0) { throw "hem_plugin_tests $c failed" }
+          }
+      - name: Render tests (every control wired, state) and VST3 validator
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 1500 -R "^(render_plugin_tests|render_vst3_validator)$"
       - name: Crash stack (only when a test failed)
         if: failure()
         shell: pwsh
