@@ -241,7 +241,7 @@ void Knob::draw(CDrawContext* c) {
                 c->drawLine(polar(ce, R * 0.93, d), polar(ce, R * 1.0, d));
             }
         }
-        const double from = st_.bipolar ? 0.0 : -kSweep;
+        const double from = st_.origin >= 0.0 ? -kSweep + 2.0 * kSweep * std::clamp(st_.origin, 0.0, 1.0) : st_.bipolar ? 0.0 : -kSweep;
         const double a0 = std::min(from, deg), a1 = std::max(from, deg);
         arc(c, ce, R * 0.86, -kSweep, kSweep, 3.0, CColor(0, 0, 0, 150));
         arc(c, ce, R * 0.86, a0, a1, 7.0, col::alpha(st_.arc, 50));

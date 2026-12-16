@@ -21,7 +21,8 @@ namespace hem::rackcomp {
 // shared telemetry slots
 enum : int {
     kTInL = 0, kTInR, kTOutL, kTOutR, kTInHold, kTOutHold, kTGr, kTGrMax, kTKeyExt, kTCell, kTGlow,
-    kTVuInL, kTVuInR, kTVuOutL, kTVuOutR, kTAutoGain, kTLatency
+    kTVuInL, kTVuInR, kTVuOutL, kTVuOutR, kTAutoGain, kTLatency,
+    kTVuIn, kTVuOut   // louder of L / R (single VU INPUT / VU OUTPUT meters)
 };
 
 enum class Character { Clean, Punch, Vintage, Smooth };

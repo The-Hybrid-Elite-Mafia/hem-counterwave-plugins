@@ -125,6 +125,11 @@ hem_rack_plugin(Compressor compressor
   TEST ${RACK_DIR}/tests/test_compressor.cpp)
 target_include_directories(hem_rack_compressor_core PUBLIC ${RACK_DIR}/plugins/compshared)
 
+hem_rack_plugin(VcaCompressor vcacomp
+  CORE ${RACK_DIR}/plugins/vcacomp/VcaCompressorParams.cpp ${RACK_DIR}/plugins/compshared/RackComp.cpp
+  TEST ${RACK_DIR}/tests/test_vcacomp.cpp)
+target_include_directories(hem_rack_vcacomp_core PUBLIC ${RACK_DIR}/plugins/compshared)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)

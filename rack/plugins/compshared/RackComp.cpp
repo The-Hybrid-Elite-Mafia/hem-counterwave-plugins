@@ -45,10 +45,11 @@ void CompEngineBase::configure() {
     core_.thrDb = thr_;
     core_.ratio = ratio_;
     // VINTAGE: a softer knee on top of the knob
-    core_.kneeDb = knee_ + (character_ == Character::Vintage ? 6.0 : 0.0);
+    // SMOOTH: a softer knee too, and a 1.6x longer release (no pumping)
+    core_.kneeDb = knee_ + (character_ == Character::Vintage || character_ == Character::Smooth ? 6.0 : 0.0);
     // PUNCH: the attack waits 3x longer so the hit gets through, the release lets go faster (0.6x) for the next one
     core_.attackMs = attackMs_ * (character_ == Character::Punch ? 3.0 : 1.0);
-    core_.releaseMs = releaseMs_ * (character_ == Character::Punch ? 0.6 : 1.0);
+    core_.releaseMs = releaseMs_ * (character_ == Character::Punch ? 0.6 : character_ == Character::Smooth ? 1.6 : 1.0);
     core_.configure();
     const Coefs c = bilinear(proto::highPass(0.70710678118654752), 2.0 * std::numbers::pi * 100.0 / fs_);
     for (auto& b : hp_) b.c = c;
@@ -141,6 +142,8 @@ void CompEngineBase::publish(hem::rack::Telemetry& t) {
     // VU: average power, 0 VU = a -18 dBFS sine (its mean square is half its peak squared)
     for (int k = 0; k < 4; ++k)
         t.set(kTVuInL + k, static_cast<float>(10.0 * std::log10(std::max(2.0 * vu_[static_cast<std::size_t>(k)], 1e-20)) + 18.0));
+    for (int k = 0; k < 2; ++k)
+        t.set(kTVuIn + k, static_cast<float>(10.0 * std::log10(std::max(2.0 * std::max(vu_[static_cast<std::size_t>(2 * k)], vu_[static_cast<std::size_t>(2 * k + 1)]), 1e-20)) + 18.0));
     t.set(kTAutoGain, static_cast<float>(autoDb_));
     t.set(kTLatency, static_cast<float>(latencySamples()));
 }

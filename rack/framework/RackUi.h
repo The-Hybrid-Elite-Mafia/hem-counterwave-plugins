@@ -136,6 +136,7 @@ protected:
 struct KnobStyle {
     VSTGUI::CColor arc = col::amber;
     bool bipolar = false;       // arc grows from 12 o'clock
+    double origin = -1.0;       // arc grows from this knob position 0..1 (e.g. 0 dB on a -12..+24 dial); -1 = unused
     bool ticks = true;
     int tickCount = 11;
 };
