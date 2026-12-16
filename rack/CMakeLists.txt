@@ -211,6 +211,9 @@ hem_rack_plugin(BassBeacon bassbeacon
 hem_rack_plugin(EchoForge echoforge
   CORE ${RACK_DIR}/plugins/echoforge/EchoForgeParams.cpp ${RACK_DIR}/plugins/echoforge/EchoForgeEngine.cpp
   TEST ${RACK_DIR}/tests/test_echoforge.cpp)
+hem_rack_plugin(BusFoundry busfoundry
+  CORE ${RACK_DIR}/plugins/busfoundry/BusFoundryParams.cpp ${RACK_DIR}/plugins/busfoundry/BusFoundryEngine.cpp
+  TEST ${RACK_DIR}/tests/test_busfoundry.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
