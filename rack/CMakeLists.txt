@@ -189,6 +189,10 @@ hem_rack_plugin(PhaseLab phaselab
   CORE ${RACK_DIR}/plugins/phaselab/PhaseLabParams.cpp ${RACK_DIR}/plugins/phaselab/PhaseLabEngine.cpp
   TEST ${RACK_DIR}/tests/test_phaselab.cpp)
 target_include_directories(hem_rack_phaselab_core PUBLIC ${RACK_DIR}/plugins/stereoshared)
+hem_rack_plugin(Sipa sipa
+  CORE ${RACK_DIR}/plugins/sipa/SipaParams.cpp ${RACK_DIR}/plugins/sipa/SipaEngine.cpp
+  TEST ${RACK_DIR}/tests/test_sipa.cpp)
+target_include_directories(hem_rack_sipa_core PUBLIC ${RACK_DIR}/plugins/stereoshared)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
