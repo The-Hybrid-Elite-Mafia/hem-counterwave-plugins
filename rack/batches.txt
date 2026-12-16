@@ -18,3 +18,4 @@
 3 HEM_DynEq6
 3 HEM_DynEq8
 3 HEM_TubePreamp
+3 HEM_VocalDoubler

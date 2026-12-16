@@ -172,6 +172,12 @@ hem_rack_plugin(TubePreamp tubepre
   CORE ${RACK_DIR}/plugins/tubepre/TubePreampParams.cpp ${RACK_DIR}/plugins/tubepre/TubePreampEngine.cpp
   TEST ${RACK_DIR}/tests/test_tubepre.cpp)
 
+# Vocal Doubler and ThroatShift share plugins/voiceshared (pitch shifter, formant shifter, pitch tracker)
+hem_rack_plugin(VocalDoubler vdoubler
+  CORE ${RACK_DIR}/plugins/vdoubler/VocalDoublerParams.cpp ${RACK_DIR}/plugins/vdoubler/VocalDoublerEngine.cpp
+  TEST ${RACK_DIR}/tests/test_vdoubler.cpp)
+target_include_directories(hem_rack_vdoubler_core PUBLIC ${RACK_DIR}/plugins/voiceshared)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
