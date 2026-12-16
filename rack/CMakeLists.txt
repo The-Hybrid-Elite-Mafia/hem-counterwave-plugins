@@ -185,6 +185,10 @@ hem_rack_plugin(LeadSuite leadsuite
   CORE ${RACK_DIR}/plugins/leadsuite/LeadSuiteParams.cpp ${RACK_DIR}/plugins/leadsuite/LeadSuiteEngine.cpp
   TEST ${RACK_DIR}/tests/test_leadsuite.cpp)
 target_include_directories(hem_rack_leadsuite_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+hem_rack_plugin(PhaseLab phaselab
+  CORE ${RACK_DIR}/plugins/phaselab/PhaseLabParams.cpp ${RACK_DIR}/plugins/phaselab/PhaseLabEngine.cpp
+  TEST ${RACK_DIR}/tests/test_phaselab.cpp)
+target_include_directories(hem_rack_phaselab_core PUBLIC ${RACK_DIR}/plugins/stereoshared)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
