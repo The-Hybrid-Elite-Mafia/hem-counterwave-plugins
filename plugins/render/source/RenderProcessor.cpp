@@ -20,10 +20,10 @@ using namespace Steinberg::Vst;
 namespace hem::render {
 
 namespace {
-constexpr int kNumControls = 15;  // 13 + PRIVATE BUILD gap method and AI recipe
+constexpr int kNumControls = 16;  // 13 + PRIVATE BUILD gap method and AI recipe + SPACE RECLAIM
 constexpr uint32 kStateVersion = 2; // 2 = + AI pack folder (UTF-8)
 // default (normalised) values: everything dead flat. Gain 0 dB = 0.5, Budget Guard on.
-constexpr double kDefaults[kNumControls] = {0, 0, 0, 0, 0, 0, 0, 0.5, 1.0, 0, 0, 0, 0, 0, 0};
+constexpr double kDefaults[kNumControls] = {0, 0, 0, 0, 0, 0, 0, 0.5, 1.0, 0, 0, 0, 0, 0, 0, 0};
 } // namespace
 
 RenderProcessor::RenderProcessor() : core_(std::make_unique<RenderCore>()) {
@@ -82,6 +82,7 @@ Settings RenderProcessor::currentSettings() const noexcept {
     s.slot[kSlotDeclick] = p_[kParamDeclick].load(std::memory_order_relaxed);
     s.slot[kSlotHum] = p_[kParamHum].load(std::memory_order_relaxed);
     s.slot[kSlotSpectral] = p_[kParamSpectral].load(std::memory_order_relaxed);
+    s.slot[kSlotSpace] = p_[kParamSpace].load(std::memory_order_relaxed);
     s.deep = p_[kParamDeep].load(std::memory_order_relaxed) > 0.5;
     s.depth = p_[kParamDepth].load(std::memory_order_relaxed);
     s.budgetGuard = p_[kParamGuard].load(std::memory_order_relaxed) > 0.5;

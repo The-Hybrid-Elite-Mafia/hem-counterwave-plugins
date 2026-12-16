@@ -203,3 +203,31 @@ def write_layout_header(path, namespace, items, size):
         for name, x, y, w, h in items:
             fh.write("inline constexpr Rect k%s{%d, %d, %d, %d};\n" % (name, round(x), round(y), round(w), round(h)))
         fh.write("} // namespace %s\n" % namespace)
+
+
+def flatten_glare(img, box, corner_radius=12, feather=3, step=4, window=3, blur=2.0):
+    """Evens out the glass inside `box` (x0, y0, x1, y1) so it is one colour everywhere, like the middle.
+
+    The plate art has a white glare (left corner) and a lighter right side baked in. The slowly varying background
+    level is estimated (minimum over a ~window*step px neighbourhood, then blurred, so labels, knobs and screws do not
+    count), and everything brighter than the plate's own middle tone is pulled down by that difference. Details keep
+    their contrast; only the glare under them is removed. Works in place on an RGB image.
+    """
+    import numpy as np
+    x0, y0, x1, y1 = [int(round(v)) for v in box]
+    region = img.crop((x0, y0, x1, y1))
+    w, h = region.size
+    small = region.convert("L").resize((max(1, w // step), max(1, h // step)), Image.BILINEAR)
+    small = small.filter(ImageFilter.MinFilter(window)).filter(ImageFilter.GaussianBlur(blur))
+    bg = np.asarray(small.resize((w, h), Image.BICUBIC), dtype=np.float32)
+    # the middle third of the plate is the colour Steve wants everywhere
+    mid = bg[:, w // 3: 2 * w // 3]
+    target = float(np.median(mid))
+    offset = np.clip(bg - target, 0.0, None)
+    mask_img = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask_img).rounded_rectangle((feather, feather, w - 1 - feather, h - 1 - feather), corner_radius, fill=255)
+    mask = np.asarray(mask_img.filter(ImageFilter.GaussianBlur(feather)), dtype=np.float32) / 255.0
+    px = np.asarray(region.convert("RGB"), dtype=np.float32)
+    out = np.clip(px - (offset * mask)[:, :, None], 0.0, 255.0).astype(np.uint8)
+    img.paste(Image.fromarray(out, "RGB"), (x0, y0))
+    return target

@@ -65,6 +65,7 @@ tresult PLUGIN_API RenderController::initialize(FUnknown* context) {
     addList(parameters, kParamAiRecipe, STR16("AI Rebuild"),
             {STR16("Off"), STR16("Vocals"), STR16("Guitar"), STR16("Bass"), STR16("Keys"), STR16("Synth"), STR16("Orchestral"),
              STR16("Drums"), STR16("Percussion")}, 0);
+    addPercent(parameters, kParamSpace, STR16("Space Reclaim"), STR16("Space"));
     addReadOnly(parameters, kOutState, STR16("State"));
     addReadOnly(parameters, kOutCaptured, STR16("Captured"));
     addReadOnly(parameters, kOutDnaPass, STR16("DNA Passed"));

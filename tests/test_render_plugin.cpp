@@ -7,6 +7,9 @@
 #include "tests/TestHarness.h"
 
 #include "core/benchmark/Benchmark.h"
+#include "core/lab/DegradationLab.h"
+#include "engines/dereverb/Dereverb.h"
+#include "core/numerics/Stft.h"
 #include "core/continuum/Continuum.h"
 #include "core/validation/Validation.h"
 
@@ -17,6 +20,8 @@
 
 #include <chrono>
 #include <cstdio>
+#include <complex>
+#include <random>
 #include <cmath>
 #include <cstring>
 #include <map>
@@ -233,7 +238,8 @@ TEST(plugin_every_module_control_reaches_its_engine) {
     // For each module control: only that control up -> the Continuum plan has that engine on and every other
     // Render module "switched off by you". Proves each knob is wired to its own engine.
     const struct { ParamID id; const char* slot; } map[] = {{kParamDenoise, "denoise"}, {kParamDeclip, "declip"}, {kParamDeclick, "declick"},
-                                                           {kParamHum, "hum"}, {kParamSpectral, "spectral"}};
+                                                           {kParamHum, "hum"}, {kParamSpectral, "spectral"},
+                                                           {kParamSpace, "dereverb"}};
     const auto x = f32(cw::bench::makeLabSong(6.0, kFs, 9).damaged);
     for (const auto& m : map) {
         Host h;
@@ -245,7 +251,7 @@ TEST(plugin_every_module_control_reaches_its_engine) {
         s.depth = 1.0;
         for (const auto& o : map) {
             const int idx = o.id == kParamDenoise ? kSlotDenoise : o.id == kParamDeclip ? kSlotDeclip : o.id == kParamDeclick ? kSlotDeclick
-                            : o.id == kParamHum ? kSlotHum : kSlotSpectral;
+                            : o.id == kParamHum ? kSlotHum : o.id == kParamSpace ? kSlotSpace : kSlotSpectral;
             s.slot[static_cast<std::size_t>(idx)] = o.id == m.id ? 1.0 : 0.0;
         }
         const auto cs = RenderCore::toContinuum(s);
@@ -329,4 +335,147 @@ TEST(private_gap_ai_and_pack_folder_round_trip_through_state) {
     CHECK(c.proc->settingsForTest().aiRecipe == 0);
     CHECK(c.proc->core().aiPackDir().empty());
     v1->release();
+}
+
+// ------------------------------------------------------------------------------------------------ SPACE RECLAIM
+// Ground truth from the app's own Space Reclaim test (tests/integration/test_space_reclaim.cpp, app v1.3.0): a dry
+// stereo lab mix through a known room (direct + 6 coherent early reflections + a diffuse late tail from 48 ms,
+// independent per channel, T60 1.2 s). Target = the dry mix through the first 48 ms only, so all late tail is defect.
+namespace {
+std::vector<double> convolveFft(const std::vector<double>& x, const std::vector<double>& h) {
+    std::size_t n = 4;
+    while (n < x.size() + h.size()) n *= 2;
+    cw::stft::FftPlan plan(n);
+    std::vector<std::complex<double>> X(n), H(n);
+    for (std::size_t i = 0; i < x.size(); ++i) X[i] = x[i];
+    for (std::size_t i = 0; i < h.size(); ++i) H[i] = h[i];
+    plan.forward(X);
+    plan.forward(H);
+    for (std::size_t i = 0; i < n; ++i) X[i] *= H[i];
+    plan.inverse(X);
+    std::vector<double> y(x.size());
+    for (std::size_t i = 0; i < y.size(); ++i) y[i] = X[i].real();
+    return y;
+}
+
+struct RoomScene { cw::AudioBuffer wet, target; };
+
+RoomScene makeRoomScene(double t60, std::uint64_t seed, double seconds) {
+    const auto m = cw::lab::makeClean(cw::lab::Material::Mix, kFs, seconds, seed);
+    cw::AudioBuffer dry(2, m.size(), kFs);
+    for (std::size_t i = 0; i < m.size(); ++i) {
+        dry.channel(0)[i] = 0.75 * m[i];
+        dry.channel(1)[i] = 0.65 * m[i];
+    }
+    const std::size_t L = static_cast<std::size_t>(1.5 * t60 * kFs), start = static_cast<std::size_t>(0.048 * kFs);
+    std::mt19937_64 rng(seed + 99);
+    std::normal_distribution<double> nd(0.0, 1.0);
+    RoomScene sc{cw::AudioBuffer(2, dry.frames(), kFs), cw::AudioBuffer(2, dry.frames(), kFs)};
+    for (int c = 0; c < 2; ++c) {
+        std::vector<double> h(L, 0.0);
+        double e = 0.0;
+        for (std::size_t i = start; i < L; ++i) {
+            h[i] = nd(rng) * std::pow(10.0, -3.0 * (static_cast<double>(i) / kFs) / t60);
+            e += h[i] * h[i];
+        }
+        const double g = std::sqrt(1.0 / e);
+        for (auto& v : h) v *= g;
+        h[0] = 1.0;
+        const double refl[6][2] = {{0.007, 0.45}, {0.012, -0.35}, {0.018, 0.3}, {0.025, -0.25}, {0.031, 0.2}, {0.040, 0.15}};
+        for (const auto& rf : refl) h[static_cast<std::size_t>(rf[0] * kFs)] += rf[1];
+        sc.wet.channel(c) = convolveFft(dry.channel(c), h);
+        sc.target.channel(c) = convolveFft(dry.channel(c), std::vector<double>(h.begin(), h.begin() + static_cast<std::ptrdiff_t>(start)));
+    }
+    // keep the room mix under full scale like a real song
+    double peak = 0.0;
+    for (int c = 0; c < 2; ++c)
+        for (double v : sc.wet.channel(c)) peak = std::max(peak, std::fabs(v));
+    for (int c = 0; c < 2; ++c) {
+        for (auto& v : sc.wet.channel(c)) v *= 0.5 / peak;
+        for (auto& v : sc.target.channel(c)) v *= 0.5 / peak;
+    }
+    return sc;
+}
+
+double errDbTo(const cw::AudioBuffer& y, const cw::AudioBuffer& t) {
+    double e = 0.0, p = 0.0;
+    for (int c = 0; c < y.channels(); ++c)
+        for (std::size_t i = 0; i < y.frames(); ++i) {
+            const double d = y.channel(c)[i] - t.channel(c)[i];
+            e += d * d;
+            p += t.channel(c)[i] * t.channel(c)[i];
+        }
+    return 10.0 * std::log10(std::max(e / p, 1e-300));
+}
+} // namespace
+
+TEST(plugin_space_reclaim_knob_reaches_app_engine_and_shortens_tails) {
+    const auto sc = makeRoomScene(1.2, 11, 8.0);
+    const auto x = f32(sc.wet);
+    // knob at 0: the slot is switched off and nothing about the reverb is touched
+    {
+        Settings s0;
+        s0.depth = 1.0;
+        const auto c0 = RenderCore::toContinuum(s0);
+        CHECK(c0.skip.count("dereverb") == 1);
+    }
+    Host h;
+    h.set(kParamSpace, 1.0);
+    h.set(kParamDepth, 1.0);
+    const std::string planText = analyzeWith(h, x, 0);
+    CHECK(h.proc->core().state() == State::PlanReady);
+    Settings s;
+    s.depth = 1.0;
+    s.slot[kSlotSpace] = 1.0;
+    const auto cs = RenderCore::toContinuum(s);
+    CHECK(cs.allowReverbReduction && cs.forceReverbReduction);
+    auto plan = cw::continuum::analyze(x, cs);
+    CHECK(plan.has_value());
+    CHECK(planText == cw::continuum::toPlainText(*plan));
+    bool proposed = false;
+    for (const auto& a : plan->actions) {
+        if (a.id == std::string("dereverb")) proposed = a.proposed;
+        else CHECK(a.abstainReason == "switched off by you");
+    }
+    CHECK(proposed);
+    h.press(kParamRender);
+    CHECK(h.waitFor(State::Rendered, 300.0));
+    const auto played = h.run(x, 0, true);
+    CHECK(cw::continuum::approve(*plan, "all").has_value());
+    auto res = cw::continuum::execute(x, *plan, cs);
+    CHECK(res.has_value());
+    CHECK(same(played, f32(res->restored)));
+    const double before = errDbTo(x, sc.target), after = errDbTo(played, sc.target);
+    INFO("room T60 1.2 s: late-tail error %.2f dB -> %.2f dB (improvement %.2f dB); %s", before, after, before - after,
+         h.proc->core().snapshot().status.c_str());
+    {   // the app engine alone on the same clip, and the same Continuum run without the Correction Budget (diagnostic)
+        cw::dereverb::DereverbEngine e;
+        (void)e.configure(kFs, 2);
+        (void)e.setParameter("force", 1.0);
+        (void)e.setParameter("strength", 100.0);
+        e.setBypassed(false);
+        const auto d = e.detect(x);
+        cw::AudioBuffer out;
+        (void)e.process(x, d, out);
+        auto cs2 = cs;
+        cs2.budget = cw::budget::Level::Off;
+        auto plan2 = cw::continuum::analyze(x, cs2);
+        (void)cw::continuum::approve(*plan2, "all");
+        auto res2 = cw::continuum::execute(x, *plan2, cs2);
+        INFO("engine alone: %.2f dB; Render with BUDGET GUARD off: %.2f dB", errDbTo(out, sc.target), errDbTo(res2->restored, sc.target));
+        for (const auto& st : res->stages)
+            if (st.id == "dereverb")
+                INFO("Musical DNA guard on the dereverb stage: protected regions restored %s, strength kept %.0f %%", st.masked ? "yes" : "no",
+                     st.weightScale * 100.0);
+    }
+    // The Musical DNA guard (always on, as in the app) holds part of the cut back on this lab mix, so the gain is
+    // smaller than the bare engine's (about 1.8 dB): gate below the measured 0.57 dB.
+    CHECK(before - after > 0.4);
+    // DEPTH 0 with the knob up: nothing changes
+    Host z;
+    z.set(kParamSpace, 1.0);
+    z.set(kParamDepth, 0.0);
+    (void)analyzeWith(z, x, 0);
+    CHECK(z.proc->core().state() != State::PlanReady || z.proc->core().snapshot().actionsProposed == 0);
+    CHECK(same(z.run(x, 0, true), x));
 }

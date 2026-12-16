@@ -28,6 +28,7 @@ enum ParamId : Steinberg::Vst::ParamID {
     // ---- PRIVATE BUILD (Steve's PC only; not in the free release)
     kParamGapMethod,    // GAP METHOD: LSAR (app) / FWD-BWD AR / REFEREE / REFEREE + FWD-BWD (list of 4)
     kParamAiRecipe,     // AI REBUILD: OFF / VOCALS / GUITAR / BASS / KEYS / SYNTH / ORCHESTRAL / DRUMS / PERCUSSION (list of 9)
+    kParamSpace,        // SPACE RECLAIM 0..100 % (app Space Reclaim / dereverb; cuts whenever turned up). After the private ids so saved private projects keep their values
     // ---- read-only values the processor reports (measured)
     kOutState = 100,    // State as index / 8
     kOutCaptured,       // captured seconds / 600

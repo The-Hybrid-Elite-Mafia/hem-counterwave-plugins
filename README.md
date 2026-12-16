@@ -61,7 +61,7 @@ Controls (all start at zero, so a fresh instance changes nothing):
 | RESTORATION DEPTH | Master strength for every module (0 = nothing changes) |
 | BUDGET GUARD | Correction Budget on / off (Musical DNA always guards) |
 | OUTPUT GAIN | -12 to +12 dB |
-| SPACE RECLAIM | **Not built yet.** The de-reverb engine arrives with CounterWave v1.2.0. The knob is marked NOT BUILT and is not a parameter. |
+| SPACE RECLAIM | The app's Space Reclaim (de-reverb, app v1.3.0): turns down diffuse room / reverb sound that is decorrelated between left and right; keeps attacks, centred dry parts and everything below 120 Hz. Turning it up is the switch, and it cuts even when the room sounds intended (the app's 'force'), so set it by ear. Mono clips: report only. Since 0.1.1. |
 
 Meters (left): **MUSICAL DNA** shows PASS (share of the DNA checks the restored clip passes) and MARGIN (how far the
 worst check is from its limit). **CORRECTION BUDGET** shows USED (largest share of any budget item spent) and CHANGE
