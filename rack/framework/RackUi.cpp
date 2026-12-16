@@ -318,12 +318,24 @@ void Meter::draw(CDrawContext* c) {
     const auto frac = [&](double db) { return std::clamp((db - st_.dbMin) / (st_.dbMax - st_.dbMin), 0.0, 1.0); };
     const double len = st_.horizontal ? in.getWidth() : in.getHeight();
     if (st_.reduction) {
+        // gain reduction: segments light from 0 dB (top / left) toward the maximum, cyan -> amber -> orange
         const double f = std::clamp(static_cast<double>(shown_) / std::max(1e-9, st_.dbMax), 0.0, 1.0);
-        CRect b = in;
-        if (st_.horizontal) b.left = b.right - len * f;
-        else b.bottom = b.top + len * f;
-        c->setFillColor(col::amber);
-        if (f > 0.0) c->drawRect(b, kDrawFilled);
+        const int segs = st_.segments > 0 ? st_.segments : 1;
+        const double gap = st_.segments > 0 ? 2.0 : 0.0;
+        const double segLen = (len - gap * (segs - 1)) / segs;
+        for (int i = 0; i < segs; ++i) {
+            const double s0 = i * (segLen + gap), s1 = s0 + segLen;
+            if (st_.segments > 0 ? (s0 + s1) / 2.0 > f * len : s0 >= f * len) break;
+            const double e1 = st_.segments > 0 ? s1 : f * len;
+            const double t = (s0 + s1) / 2.0 / len;
+            CColor k = t < 0.5 ? col::cyan : (t < 0.75 ? CColor(255, 210, 40, 255) : col::amber);
+            if (st_.segments == 0) k = col::amber;
+            CRect b = in;
+            if (st_.horizontal) { b.left = in.left + s0; b.right = in.left + e1; }
+            else { b.top = in.top + s0; b.bottom = in.top + e1; }
+            c->setFillColor(k);
+            c->drawRect(b, kDrawFilled);
+        }
     } else {
         const double f = frac(shown_);
         const int segs = st_.segments > 0 ? st_.segments : 1;
@@ -366,6 +378,91 @@ void Meter::draw(CDrawContext* c) {
             else c->drawLine(CPoint(in.left, in.bottom - hf), CPoint(in.right, in.bottom - hf));
         }
     }
+    setDirty(false);
+}
+
+// ------------------------------------------------------------------------------------------------ NeedleMeter
+NeedleMeter::NeedleMeter(const CRect& r, UiContext& ctx, int slot, NeedleStyle st) : RackView(r, ctx), slot_(slot), st_(std::move(st)) {
+    setMouseEnabled(false);
+    shown_ = st_.reduction ? 1.0 : 0.0;
+}
+
+double NeedleMeter::frac(double db) const {
+    if (st_.reduction) return 1.0 - std::clamp(db / std::max(1e-9, st_.dbMax), 0.0, 1.0);
+    // VU-style spacing: the top of the scale is spread out (power curve on the linear amplitude)
+    const auto lin = [](double d) { return std::pow(10.0, d / 20.0); };
+    const double a = lin(std::clamp(db, st_.dbMin, st_.dbMax)), a0 = lin(st_.dbMin), a1 = lin(st_.dbMax);
+    return std::pow((a - a0) / (a1 - a0), 0.42);
+}
+
+bool NeedleMeter::tick() {
+    const double target = frac(ctx_.tele(slot_));
+    shown_ += (target - shown_) * 0.32; // ~300 ms needle ballistics at 30 frames a second
+    return std::fabs(shown_ - drawn_) > 0.002;
+}
+
+void NeedleMeter::draw(CDrawContext* c) {
+    drawn_ = shown_;
+    const CRect r = getViewSize();
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    // bezel + warm-lit face
+    if (auto path = owned(c->createRoundRectGraphicsPath(r, 8.0))) {
+        auto g = owned(CGradient::create(0.0, 1.0, CColor(40, 44, 52, 255), CColor(16, 18, 22, 255)));
+        c->fillLinearGradient(path, *g, r.getTopLeft(), r.getBottomLeft());
+    }
+    const CRect face = CRect(r).inset(8, 8);
+    if (auto path = owned(c->createRoundRectGraphicsPath(face, 5.0))) {
+        auto g = owned(CGradient::create(0.0, 1.0, CColor(252, 226, 170, 255), CColor(214, 170, 98, 255)));
+        c->fillLinearGradient(path, *g, face.getTopLeft(), face.getBottomLeft());
+    }
+    const CPoint pivot(face.getCenter().x, face.bottom + face.getHeight() * 0.32);
+    const double R = face.getHeight() * 0.98;
+    const double a0 = -48.0, a1 = 48.0; // needle sweep, degrees from vertical
+    const auto ang = [&](double f) { return a0 + (a1 - a0) * f; };
+    // scale arc and red zone
+    c->setClipRect(face);
+    const auto arcPts = [&](double f0, double f1, double rad, double w, const CColor& k) {
+        CDrawContext::LineList ln;
+        CPoint prev = polar(pivot, rad, ang(f0));
+        for (int i = 1; i <= 24; ++i) {
+            const CPoint p = polar(pivot, rad, ang(f0 + (f1 - f0) * i / 24.0));
+            ln.emplace_back(prev, p);
+            prev = p;
+        }
+        c->setLineWidth(w);
+        c->setFrameColor(k);
+        c->drawLines(ln);
+    };
+    const double fRed = st_.reduction ? 0.0 : frac(st_.redFrom);
+    arcPts(0.0, st_.reduction ? 1.0 : fRed, R * 0.78, 1.6, CColor(30, 26, 20, 255));
+    if (!st_.reduction) arcPts(fRed, 1.0, R * 0.79, 4.0, CColor(200, 30, 20, 255));
+    for (double m : st_.marks) {
+        const double f = frac(m);
+        const bool red = !st_.reduction && m > st_.redFrom;
+        c->setFrameColor(red ? CColor(200, 30, 20, 255) : CColor(30, 26, 20, 255));
+        c->setLineWidth(1.6);
+        c->drawLine(polar(pivot, R * 0.78, ang(f)), polar(pivot, R * 0.86, ang(f)));
+        char b[16];
+        std::snprintf(b, sizeof b, m > 0 && !st_.reduction ? "+%g" : "%g", st_.reduction ? -m : m);
+        const CPoint t = polar(pivot, R * 0.95, ang(f));
+        plainText(c, CRect(t.x - 22, t.y - 9, t.x + 22, t.y + 9), b, std::clamp(face.getHeight() * 0.11, 10.0, 15.0),
+                  red ? CColor(190, 30, 20, 255) : CColor(30, 26, 20, 255), kCenterText, true);
+    }
+    plainText(c, CRect(face.left, face.bottom - face.getHeight() * 0.42, face.right, face.bottom - face.getHeight() * 0.2), st_.title,
+              std::clamp(face.getHeight() * 0.13, 11.0, 17.0), CColor(30, 26, 20, 255));
+    // needle
+    const double f = std::clamp(shown_, 0.0, 1.05);
+    c->setLineStyle(CLineStyle(CLineStyle::kLineCapRound));
+    c->setFrameColor(CColor(0, 0, 0, 60));
+    c->setLineWidth(3.0);
+    c->drawLine(polar(CPoint(pivot.x + 2, pivot.y + 2), R * 0.35, ang(f)), polar(CPoint(pivot.x + 2, pivot.y + 2), R * 0.9, ang(f)));
+    c->setFrameColor(CColor(20, 16, 12, 255));
+    c->setLineWidth(1.8);
+    c->drawLine(polar(pivot, R * 0.35, ang(f)), polar(pivot, R * 0.9, ang(f)));
+    c->resetClipRect();
+    // glass sheen
+    c->setFillColor(CColor(255, 255, 255, 22));
+    c->drawRect(CRect(face.left, face.top, face.right, face.top + face.getHeight() * 0.35), kDrawFilled);
     setDirty(false);
 }
 
@@ -592,6 +689,11 @@ void UiBuilder::meterScale(const CRect& mr, MeterStyle st, const std::vector<dou
         }
     });
 }
+NeedleMeter* UiBuilder::needle(int slot, const CRect& r, NeedleStyle st) {
+    auto* m = new NeedleMeter(r, ctx, slot, std::move(st));
+    add(m);
+    return m;
+}
 Readout* UiBuilder::readout(const CRect& r, std::function<std::string(UiContext&)> fn, double size, CColor c, bool box) {
     auto* v = new Readout(r, ctx, std::move(fn), size, c, box);
     add(v);
@@ -602,6 +704,31 @@ LiveView* UiBuilder::live(const CRect& r, LiveView::DrawFn draw, LiveView::KeyFn
     add(v);
     return v;
 }
+void UiBuilder::stepLabels(int p, double cx, double cy, double radius, double size, double sweep0, double sweep1) {
+    const Param& pr = ctx.info().params[static_cast<std::size_t>(p)];
+    const int n = static_cast<int>(pr.items.size());
+    for (int i = 0; i < n; ++i) {
+        const double deg = sweep0 + (sweep1 - sweep0) * i / std::max(1, n - 1);
+        const CPoint t = polar(CPoint(cx, cy), radius, deg);
+        const double w = size * 0.62 * static_cast<double>(pr.items[static_cast<std::size_t>(i)].size()) + 8;
+        const double x0 = deg < -20 ? t.x - w : (deg > 20 ? t.x : t.x - w / 2);
+        label(CRect(x0, t.y - size * 0.7, x0 + w, t.y + size * 0.7), pr.items[static_cast<std::size_t>(i)], size, col::label,
+              deg < -20 ? kRightText : (deg > 20 ? kLeftText : kCenterText));
+    }
+}
+
+void UiBuilder::stepper(int p, const CRect& r, double size) {
+    valueBox(p, CRect(r.left, r.top, r.right - 30, r.bottom), size);
+    const double h = r.getHeight() / 2;
+    UiContext* c = &ctx;
+    auto* up = new Button(CRect(r.right - 26, r.top, r.right, r.top + h - 1), ctx, Button::Mode::Local, -1, 0, "+", 14.0);
+    up->onPress = [c, p] { const Param& q = c->info().params[static_cast<std::size_t>(p)]; c->set(p, std::min(1.0, c->norm(p) + 1.0 / std::max(1, q.steps()))); };
+    auto* dn = new Button(CRect(r.right - 26, r.top + h + 1, r.right, r.bottom), ctx, Button::Mode::Local, -1, 0, "-", 14.0);
+    dn->onPress = [c, p] { const Param& q = c->info().params[static_cast<std::size_t>(p)]; c->set(p, std::max(0.0, c->norm(p) - 1.0 / std::max(1, q.steps()))); };
+    add(up);
+    add(dn);
+}
+
 PresetList* UiBuilder::presets(const CRect& r, double rowH, double fontSize) {
     auto* v = new PresetList(r, ctx, rowH, fontSize);
     add(v);

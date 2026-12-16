@@ -163,7 +163,7 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
                     if (rd < 0) rd += dryLen_;
                     const float dry = dl[static_cast<std::size_t>(rd)];
                     mix = bypass ? std::min(1.0f, mix + step) : std::max(0.0f, mix - step);
-                    o += (dry - o) * mix;
+                    o = mix >= 1.0f ? dry : o + (dry - o) * mix; // fully bypassed = the dry input, bit for bit
                 }
                 op[c][done + i] = o;
                 if (++pos >= dryLen_) pos = 0;

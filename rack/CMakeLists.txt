@@ -85,9 +85,14 @@ hem_rack_plugin(ParamEq parametric_eq
   CORE ${RACK_DIR}/plugins/parametric_eq/ParamEqParams.cpp ${RACK_DIR}/plugins/parametric_eq/ParamEqEngine.cpp
   TEST ${RACK_DIR}/tests/test_parametric_eq.cpp)
 
+hem_rack_plugin(MasterLimiter master_limiter
+  CORE ${RACK_DIR}/plugins/master_limiter/MasterLimiterParams.cpp ${RACK_DIR}/plugins/master_limiter/MasterLimiterEngine.cpp
+  TEST ${RACK_DIR}/tests/test_master_limiter.cpp)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
 else()
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_TESTS})
 endif()
+

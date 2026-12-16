@@ -160,6 +160,25 @@ private:
     float shown_ = -999.0f, shownHold_ = -999.0f;
 };
 
+// Analog needle meter (cream face, black scale, red zone, amber-lit): VU / dB meters on the plates.
+struct NeedleStyle {
+    double dbMin = -60.0, dbMax = 6.0, redFrom = 0.0;
+    std::vector<double> marks{-60, -50, -40, -30, -20, -15, -10, -5, 0, 3, 6};
+    std::string title = "dB";
+    bool reduction = false;   // gain-reduction needle: rests at the right (0) and swings left
+};
+class NeedleMeter : public RackView {
+public:
+    NeedleMeter(const VSTGUI::CRect& r, UiContext& ctx, int slot, NeedleStyle st);
+    void draw(VSTGUI::CDrawContext* c) override;
+    bool tick() override;
+private:
+    double frac(double db) const;
+    int slot_;
+    NeedleStyle st_;
+    double shown_ = 0.0, drawn_ = -1.0;
+};
+
 // Text worked out from telemetry / params on every tick (LED readouts).
 class Readout : public RackView {
 public:
@@ -255,11 +274,16 @@ public:
     Button* select(int p, double target, const VSTGUI::CRect& r, const std::string& text, double fontSize = 14.0, VSTGUI::CColor litCol = col::cyan);
     Button* action(int id, const VSTGUI::CRect& r, const std::string& text, double fontSize = 14.0, VSTGUI::CColor litCol = col::amber);
     Meter* meter(int slot, const VSTGUI::CRect& r, MeterStyle st = {});
+    NeedleMeter* needle(int slot, const VSTGUI::CRect& r, NeedleStyle st = {});
     // dB scale numbers beside a meter
     void meterScale(const VSTGUI::CRect& meterRect, MeterStyle st, const std::vector<double>& marks, bool rightSide, double size = 13.0);
     Readout* readout(const VSTGUI::CRect& r, std::function<std::string(UiContext&)> fn, double size = 16.0, VSTGUI::CColor c = col::cyan,
                      bool box = true);
     LiveView* live(const VSTGUI::CRect& r, LiveView::DrawFn draw, LiveView::KeyFn key);
+    // names of a list parameter around a stepped knob (sweep in degrees, 0 = 12 o'clock)
+    void stepLabels(int p, double cx, double cy, double radius, double size = 13.0, double sweep0 = -135.0, double sweep1 = 135.0);
+    // value box with + / - buttons (list parameters: steps through the items)
+    void stepper(int p, const VSTGUI::CRect& r, double size = 18.0);
     PresetList* presets(const VSTGUI::CRect& r, double rowH = 22.0, double fontSize = 14.0);
     void add(VSTGUI::CView* v);
 private:

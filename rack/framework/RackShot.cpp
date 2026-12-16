@@ -94,14 +94,17 @@ int main(int argc, char** argv) {
                     float* op[2] = {o0.data(), o1.data()};
                     e->process(ip, op, 2, 512, nullptr, 0);
                     e->publish(ctx.tel);
+                    if (s + 1024 > n / 2 && s <= n / 2) break; // freeze the meters mid-song, where it is loud
                 }
         }
+        ctx.tel.set(Telemetry::kLatencySlot, static_cast<float>(e->latencySamples()));
     }
     auto frame = makeOwned<CBitmap>("rack_frame.png");
     auto knob = makeOwned<CBitmap>("rack_knob.png");
     UiBuilder b(ctx, frame, knob);
     inf.buildUi(b);
     Plate* plate = b.plate();
+    for (int i = 0; i < 40; ++i) plate->tickAll(); // let needles settle
     const CRect r = plate->getViewSize();
     auto oc = COffscreenContext::create(CPoint(r.getWidth() * scale, r.getHeight() * scale), 1.0);
     if (!oc) return 1;

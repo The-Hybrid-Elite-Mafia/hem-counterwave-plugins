@@ -88,7 +88,7 @@ inline Coefs matched(const Proto& p, double w0) {
     const double sB0 = std::sqrt(std::max(0.0, B0)), sB1 = std::sqrt(std::max(0.0, B1));
     const double W = 0.5 * (sB0 + sB1);
     B2 = std::max(B2, -W * W);
-    c.b0 = 0.5 * (W + std::sqrt(W * W + B2));
+    c.b0 = 0.5 * (W + std::sqrt(std::max(0.0, W * W + B2))); // max(): fused multiply-add can leave -1e-17 here
     c.b1 = 0.5 * (sB0 - sB1);
     c.b2 = c.b0 != 0.0 ? -B2 / (4.0 * c.b0) : 0.0;
     return c;
