@@ -139,6 +139,7 @@ void CompEngineBase::publish(hem::rack::Telemetry& t) {
     // opto cell light: how hard the lamp is driven (0..1 over 0..12 dB of reduction)
     t.set(kTCell, static_cast<float>(std::clamp(core_.gr / 12.0, 0.0, 1.0)));
     t.set(kTGlow, static_cast<float>(glow_));
+    t.set(kTMemory, static_cast<float>(std::clamp(core_.grSlow / 8.0, 0.0, 1.0)));
     // VU: average power, 0 VU = a -18 dBFS sine (its mean square is half its peak squared)
     for (int k = 0; k < 4; ++k)
         t.set(kTVuInL + k, static_cast<float>(10.0 * std::log10(std::max(2.0 * vu_[static_cast<std::size_t>(k)], 1e-20)) + 18.0));

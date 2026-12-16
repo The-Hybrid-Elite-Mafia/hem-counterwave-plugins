@@ -22,7 +22,8 @@ namespace hem::rackcomp {
 enum : int {
     kTInL = 0, kTInR, kTOutL, kTOutR, kTInHold, kTOutHold, kTGr, kTGrMax, kTKeyExt, kTCell, kTGlow,
     kTVuInL, kTVuInR, kTVuOutL, kTVuOutR, kTAutoGain, kTLatency,
-    kTVuIn, kTVuOut   // louder of L / R (single VU INPUT / VU OUTPUT meters)
+    kTVuIn, kTVuOut,  // louder of L / R (single VU INPUT / VU OUTPUT meters)
+    kTMemory          // opto cell's slow memory (photo resistor still dim after a loud passage), 0..1
 };
 
 enum class Character { Clean, Punch, Vintage, Smooth };

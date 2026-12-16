@@ -94,7 +94,8 @@ struct CompCore {
             const double s = curve(lvl - thrDb);
             const double r = ratio >= 1000.0 ? 50.0 : std::max(1.0, ratio);
             const double fb = (r - 1.0) * std::max(0.0, lvl - gr - thrDb);
-            target = std::min(s, fb);
+            // inside the knee the output barely overshoots, so the knee's own gentle curve applies directly
+            target = (lvl - thrDb) < std::max(0.0, kneeDb) / 2 ? s : std::min(s, fb);
         } else {
             target = curve(lvl - thrDb);
         }
