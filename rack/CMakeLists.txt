@@ -193,6 +193,10 @@ hem_rack_plugin(Sipa sipa
   CORE ${RACK_DIR}/plugins/sipa/SipaParams.cpp ${RACK_DIR}/plugins/sipa/SipaEngine.cpp
   TEST ${RACK_DIR}/tests/test_sipa.cpp)
 target_include_directories(hem_rack_sipa_core PUBLIC ${RACK_DIR}/plugins/stereoshared)
+hem_rack_plugin(Vpra vpra
+  CORE ${RACK_DIR}/plugins/vpra/VpraParams.cpp ${RACK_DIR}/plugins/vpra/VpraEngine.cpp
+  TEST ${RACK_DIR}/tests/test_vpra.cpp)
+target_include_directories(hem_rack_vpra_core PUBLIC ${RACK_DIR}/plugins/stereoshared ${RACK_DIR}/plugins/eqshared)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
