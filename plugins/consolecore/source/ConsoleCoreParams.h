@@ -77,7 +77,7 @@ inline double normFromQ(double q) { return logNorm(q, 0.3, 10.0); }
 // uneven spacing is fixed); under -36 the fader fades to silence at the bottom. normalized = fader position.
 inline constexpr std::array<double, 9> kFaderMarksDb{18.0, 12.0, 6.0, 0.0, -6.0, -12.0, -18.0, -24.0, -36.0};
 inline constexpr int kFaderGaps = 8;
-inline constexpr double kFaderMarkTop = 1.0, kFaderMarkBottom = 0.08;
+inline constexpr double kFaderMarkTop = 1.0, kFaderMarkBottom = 0.06; // = the faceplate script's MARK_BOTTOM_POS
 inline double faderMarkPos(int k) { return kFaderMarkTop - (kFaderMarkTop - kFaderMarkBottom) * k / kFaderGaps; }
 inline double faderDbFromNorm(double n) {
     n = cl01(n);

@@ -267,6 +267,7 @@ if(HEM_BUILD_PLUGINS)
   add_subdirectory(plugins/analysis)
   add_subdirectory(plugins/graphicforge)
   add_subdirectory(plugins/depthmatrix)
+  add_subdirectory(plugins/consolecore)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)

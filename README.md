@@ -29,8 +29,8 @@ control. These use brand-new engines (the CounterWave engines only clean and rep
 |--------|------|---------|--------|
 | **HEM GraphicForge** | Ten-band graphic EQ (31 Hz-16 kHz, +-12 dB), ANALOG saturation, polarity, output trim, peak meters | 0 | Built and verified |
 | **HEM DepthMatrix** | Layered delay & reverb: 4 tape delays + 4 reverbs, routing matrix, 8-strip mixer | 0 | Built and verified |
-| HEM ConsoleCore | Console channel strip | - | Next |
-| HEM ChannelMatrix | Modular channel strip | - | Planned |
+| **HEM ConsoleCore** | Console channel strip: preamp + THD, HP / LP, compressor, gate / expander, 4-band EQ, width, VU, side-chain | 0 | Built and verified |
+| HEM ChannelMatrix | Modular channel strip | - | Next |
 
 ### HEM GraphicForge: how to use it
 
@@ -67,6 +67,36 @@ HUGE and/or straight to the OUTPUT) -> the four reverbs come back on strips 5-8 
   and A/B keep your WET / DRY), **MASTER BYPASS**, 10 factory presets (Dub Throw, Country Slap, Banjo Space, Vocal Plate,
   Fiddle Hall, Wide Ensemble ...), **SAVE**, **A / B**, **UNDO / REDO**, **HELP** (the ? button or HELP).
 - All 132 sound controls are proved wired through a simulated host. About 6-8 % of one core with all 8 engines running.
+
+### HEM ConsoleCore: how to use it
+
+Signal flow: **INPUT** preamp, then the four blocks in the **SIGNAL ORDER** row at the bottom (FILTER, DYNAMICS, EQ,
+OUTPUT; drag a block onto another place to reorder them).
+
+- **INPUT**: **LINE GAIN** -20 .. +20 dB (clean), **PAD** -20 dB, **POLARITY**, **ANALOG THD** 0-10 % (measured on a
+  1 kHz tone at -6 dBFS: 1 / 3 / 10 % land on 1.00 / 3.00 / 9.97 %), **PRE DRIVE** (the mockup's MIC GAIN: how hard the
+  analog stage is hit, with the level held, so it only changes the grit). **HP** (fully left = OFF, then 20 Hz-1 kHz) and
+  **LP** (1-20 kHz, fully right = OFF): -3 dB exactly on the number. **FAMILY MODE** CLASSIC = HP 18 / LP 12 dB per octave,
+  EXTENDED = 24 / 24. **FILTER SPLIT** ON = the filters are their own block, OFF = they run inside the EQ block.
+- **COMPRESSOR**: THRESHOLD, RATIO 1:1 .. INF:1, FAST ATTACK (0.5 ms; off = 10 ms), RELEASE 10 ms-2 s, soft knee.
+  **GATE / EXPAND**: GATE drops the quiet parts by RANGE (0-60 dB); EXPAND turns them down 2 dB per dB under THRESHOLD.
+  Each has its own GR meter. **DYNAMICS ENABLE**, **POST EQ** (lit = dynamics after the EQ; it swaps the two blocks).
+- **ROUTING** = what the dynamics listen to: PRE (the preamp), INS (their own input), POST (the compressor listens to its
+  own output, the softer vintage feel). **EXT SC** / **INT-EXT** = the host's side-chain input (falls back to INT when the
+  host has nothing connected). **EQ TO SC** = the EQ shapes what the dynamics hear instead of the sound.
+- **FOUR-BAND EQ**: LF and HF shelf or bell, LMF and HMF bells with Q, +-18 dB (gains land exactly on the number).
+  **CHARACTER** A keeps the bell width, B narrows it as you boost. **EQ SOLO** = hear only what the EQ changes.
+- **MASTER**: **OUTPUT** fader +18 .. -36 dB, bottom = silent, with the output peak meter beside it (the mockup's scale was
+  uneven; it is now even). **WIDTH** 0-200 % above **PROTECT LOWS** (the lows stay put), **MAX WIDTH** = the widest it can
+  go while staying mono-safe, **REVERSE L/R** (the mockup's glyph was unclear), **VU SOURCE** IN / OUT, **CLIP** lamp
+  (over 0 dBFS, held until **CLIP RESET**; the mockup had a dead PRESET plaque there), **MASTER BYPASS**.
+- **VU**: 0 VU = -18 dBFS sine, 300 ms ballistics, a real VU scale (the mockup's numbers were in the wrong places).
+- **PRESETS**: 10 factory (Studio Clean, 808 Keeper, Banjo Bite, Vocal Up Front, Fiddle Air, Harmonica Tame, Slide Guitar
+  Sheen, Trap Hats Crisp, Bus Glue, Analog Warmth), **SAVE** (`%APPDATA%\HEM\ConsoleCore\Presets`), **A / B**,
+  **UNDO / REDO**, **HELP**.
+- All 44 sound controls are proved wired through a simulated host (VU SOURCE proved silent: it only picks the meter).
+  Default load peaks well under 0 dBFS, MASTER BYPASS = the input bit for bit, about 1.5 % of one core, nothing
+  allocates on the audio thread.
 
 ## HEM Analysis Meters: how to use it
 
