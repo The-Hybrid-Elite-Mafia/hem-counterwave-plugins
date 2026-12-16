@@ -177,6 +177,10 @@ hem_rack_plugin(VocalDoubler vdoubler
   CORE ${RACK_DIR}/plugins/vdoubler/VocalDoublerParams.cpp ${RACK_DIR}/plugins/vdoubler/VocalDoublerEngine.cpp
   TEST ${RACK_DIR}/tests/test_vdoubler.cpp)
 target_include_directories(hem_rack_vdoubler_core PUBLIC ${RACK_DIR}/plugins/voiceshared)
+hem_rack_plugin(ThroatShift throatshift
+  CORE ${RACK_DIR}/plugins/throatshift/ThroatShiftParams.cpp ${RACK_DIR}/plugins/throatshift/ThroatShiftEngine.cpp
+  TEST ${RACK_DIR}/tests/test_throatshift.cpp)
+target_include_directories(hem_rack_throatshift_core PUBLIC ${RACK_DIR}/plugins/voiceshared)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
