@@ -119,6 +119,12 @@ hem_rack_plugin(LevelPilot levelpilot
   CORE ${RACK_DIR}/plugins/levelpilot/LevelPilotParams.cpp ${RACK_DIR}/plugins/levelpilot/LevelPilotEngine.cpp
   TEST ${RACK_DIR}/tests/test_levelpilot.cpp)
 
+# ---- batch 2: the compressors share plugins/compshared (RackComp engine + faceplate meters)
+hem_rack_plugin(Compressor compressor
+  CORE ${RACK_DIR}/plugins/compressor/CompressorParams.cpp ${RACK_DIR}/plugins/compshared/RackComp.cpp
+  TEST ${RACK_DIR}/tests/test_compressor.cpp)
+target_include_directories(hem_rack_compressor_core PUBLIC ${RACK_DIR}/plugins/compshared)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
