@@ -13,7 +13,7 @@
 namespace hem::render {
 
 namespace {
-constexpr const char* kSlotIds[kSlotCount] = {"declick", "declip", "denoise", "hum", "spectral"};
+constexpr const char* kSlotIds[kSlotCount] = {"declick", "declip", "denoise", "hum", "spectral", "dereverb"};
 // Continuum slots the Render plugin never runs (not part of the Render spec).
 constexpr const char* kUnusedSlots[] = {"decrackle", "dethump", "defizz", "warble", "stereo", "air"};
 } // namespace
@@ -313,6 +313,12 @@ cw::continuum::Settings RenderCore::toContinuum(const Settings& s) {
     }
     if (c.strength <= 0.0)
         for (const char* id : kSlotIds) c.skip.insert(id);
+    // SPACE RECLAIM: turning the knob up is the switch (the app keeps it off unless switched on), and Steve chose that it
+    // cuts whenever it is up, even when the room sounds intended (the engine's 'force'). RENDER still asks first.
+    if (!c.skip.count("dereverb")) {
+        c.allowReverbReduction = true;
+        c.forceReverbReduction = true;
+    }
     return c;
 }
 

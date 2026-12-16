@@ -30,6 +30,7 @@ const char* nameOf(ParamID id) {
     case kParamDeclick: return "DE-CLICK";
     case kParamHum: return "DE-HUM";
     case kParamSpectral: return "SPECTRAL";
+    case kParamSpace: return "SPACE RECLAIM";
     case kParamDeep: return "CLEAN MODE";
     case kParamDepth: return "RESTORATION DEPTH";
     case kParamGain: return "OUTPUT GAIN";
@@ -300,17 +301,13 @@ RenderPanel RenderPanel::build(const PanelData& data, IControlListener* listener
 
     struct K { ParamID id; L::Rect r; };
     for (const K& k : {K{kParamDenoise, L::kKnobNoise}, K{kParamDeclip, L::kKnobDeclip}, K{kParamDeclick, L::kKnobDeclick},
-                       K{kParamHum, L::kKnobHum}, K{kParamSpectral, L::kKnobSpectral}}) {
+                       K{kParamHum, L::kKnobHum}, K{kParamSpectral, L::kKnobSpectral}, K{kParamSpace, L::kKnobSpace}}) {
         auto* c = new hem::ui::FilmKnob(rectOf(k.r), listener, static_cast<int32_t>(k.id), knob, kFrames, 0.0f);
         c->setArcRadius(arcR);
         c->setTooltipText(nameOf(k.id));
         p.root->addView(c);
         p.controls[k.id] = c;
     }
-    auto* space = new hem::ui::NotBuiltKnob(rectOf(L::kKnobSpace), knob, kFrames,
-                                            "SPACE RECLAIM (de-reverb) is not in this engine kit yet. It arrives with CounterWave v1.2.0; "
-                                            "until then this knob does nothing and is not a parameter.");
-    p.root->addView(space);
 
     auto* deep = new hem::ui::HFader(rectOf(L::kSliderDeep), listener, kParamDeep, handle, 0.0f, 1);
     auto* depth = new hem::ui::HFader(rectOf(L::kSliderDepth), listener, kParamDepth, handle, 0.0f);
@@ -346,7 +343,6 @@ RenderPanel RenderPanel::build(const PanelData& data, IControlListener* listener
         v->setMouseEnabled(true);
         p.root->addView(v);
     }
-    p.space = space;
     p.refresh(data, false);
     return p;
 }
@@ -417,9 +413,6 @@ bool PLUGIN_API RenderEditor::open(void* parent, const PlatformType& platformTyp
         if (auto* f = dynamic_cast<hem::ui::HFader*>(c))
             f->setReadout([this](CControl* cc) { panel_.showReadout(formatValue(static_cast<ParamID>(cc->getTag()), cc->getValueNormalized())); });
     }
-    panel_.space->setOnClick([this](const std::string&) {
-        panel_.showMessage("SPACE RECLAIM (de-reverb) is not built yet: it arrives with CounterWave v1.2.0.");
-    });
     panel_.analyze->setOnPress([this](bool down) { ctl_->pressButton(kParamAnalyze, down); });
     panel_.render->setOnPress([this](bool down) { ctl_->pressButton(kParamRender, down); });
     frame->enableTooltips(true);

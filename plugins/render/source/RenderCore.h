@@ -33,7 +33,7 @@
 namespace hem::render {
 
 // Engine slots the Render plugin drives (spec: Gentle / Deep auto-chain, declick, declip, denoise, Hum Null).
-enum Slot : int { kSlotDeclick = 0, kSlotDeclip, kSlotDenoise, kSlotHum, kSlotSpectral, kSlotCount };
+enum Slot : int { kSlotDeclick = 0, kSlotDeclip, kSlotDenoise, kSlotHum, kSlotSpectral, kSlotSpace, kSlotCount };
 const char* slotId(int slot) noexcept; // Continuum slot id ("declick", ...)
 
 enum class State : int {

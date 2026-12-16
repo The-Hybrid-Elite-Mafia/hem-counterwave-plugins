@@ -25,6 +25,7 @@ enum ParamId : Steinberg::Vst::ParamID {
     kParamMonitor,      // MONITOR: 0 = restored, 1 = removed (restored - original)
     kParamAnalyze,      // ANALYZE button (momentary)
     kParamRender,       // RENDER button (momentary)
+    kParamSpace,        // SPACE RECLAIM 0..100 % (app Space Reclaim / dereverb; cuts whenever turned up)
     // ---- read-only values the processor reports (measured)
     kOutState = 100,    // State as index / 8
     kOutCaptured,       // captured seconds / 600

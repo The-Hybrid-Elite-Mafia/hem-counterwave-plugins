@@ -1,4 +1,5 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// PLUGIN CHANGES: the "dereverb" (Space Reclaim) slot from app commit fdef8c7 (v1.3.0), marked "SPACE RECLAIM".
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #pragma once
 // HEM Continuum (spec Module 27, Section 2): continuous full-song restoration coordinator.
@@ -45,7 +46,7 @@ const char* toString(Scale s) noexcept;
 
 // Engine slots in execution order.
 inline constexpr const char* kSlots[] = {"declip", "declick", "decrackle", "dethump", "hum", "denoise",
-                                         "defizz", "spectral", "warble", "stereo", "air"};
+                                         "dereverb", "defizz", "spectral", "warble", "stereo", "air"};
 
 struct Settings {
     double strength = 1.0;            // 0..1, master strength applied to every trajectory
@@ -53,6 +54,8 @@ struct Settings {
     bool deepSpectral = false;        // spectral slot (haze / sibilance / resonance) uses Deep Clean settings instead of Gentle
     bool allowGenerative = false;     // the air rebuild synthesises new content: never proposed unless allowed
     std::set<std::string> skip;       // slots the user switched off
+    bool allowReverbReduction = false; // SPACE RECLAIM (app v1.3.0): the dereverb slot is not even scanned unless switched on
+    bool forceReverbReduction = false; // SPACE RECLAIM: offer the cut even when the reverb looks intended (engine 'force')
     dna::Settings dna;                // Musical DNA profile and user overrides
     budget::Level budget = budget::Level::Normal; // Phase R correction budget (cumulative damage prevention); Off = DNA only
     std::optional<budget::Limits> budgetLimits;   // custom limits (default: Limits::forLevel(budget))

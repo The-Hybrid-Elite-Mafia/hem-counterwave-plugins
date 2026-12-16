@@ -27,6 +27,9 @@ PX0, PY0, PX1, PY1 = 109, 319, 2466, 1146
 S = 0.6
 
 
+GLASS_BOX = (138, 33, 1282, 464)  # inner glass of the rack panel, editor pixels
+
+
 def ed(x, y):
     return ((x - PX0) * S, (y - PY0) * S)
 
@@ -89,12 +92,13 @@ def main():
     A.text_centered(bg, (1470, 772), "GENTLE", 17)
     A.text_centered(bg, (1760, 772), "DEEP", 17)
     A.text_centered(bg, (1614, 884), "CLEAN MODE", 19)
-    relabel(2104, 688, 220, 30, "SPACE RECLAIM")
-    A.text_centered(bg, (2104, 688), "SPACE RECLAIM", 22, rgb=(120, 124, 130))
+    relabel(2104, 688, 220, 30, "SPACE RECLAIM")  # wired since app Space Reclaim (v1.3.0): normal label colour
 
     crop = bg.crop((PX0, PY0, PX1, PY1))
     W, H = int((PX1 - PX0) * S), int((PY1 - PY0) * S)
     crop = crop.resize((W, H), Image.LANCZOS).convert("RGB")
+    # Steve (2026-12-16): no white glare on the left corner / lighter right side; the glass is one colour like the middle
+    A.flatten_glare(crop, GLASS_BOX)
     crop.save(os.path.join(OUT, "render_bg.png"), optimize=True)
 
     # ---------------------------------------------------------------- sprites

@@ -85,6 +85,7 @@ add_library(cw_engines STATIC
   ${CW_DIR}/engines/decrackle/Decrackle.cpp
   ${CW_DIR}/engines/defizz/Defizz.cpp
   ${CW_DIR}/engines/denoise/Denoise.cpp
+  ${CW_DIR}/engines/dereverb/Dereverb.cpp
   ${CW_DIR}/engines/dethump/Dethump.cpp
   ${CW_DIR}/engines/hum/HumNull.cpp
   ${CW_DIR}/engines/stereo/StereoPhase.cpp

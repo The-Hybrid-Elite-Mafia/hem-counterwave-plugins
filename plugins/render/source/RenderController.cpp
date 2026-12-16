@@ -59,6 +59,7 @@ tresult PLUGIN_API RenderController::initialize(FUnknown* context) {
     addList(parameters, kParamMonitor, STR16("Monitor"), {STR16("Restored"), STR16("Removed")}, 0);
     parameters.addParameter(STR16("Analyze"), nullptr, 1, 0.0, 0, kParamAnalyze);
     parameters.addParameter(STR16("Render"), nullptr, 1, 0.0, 0, kParamRender);
+    addPercent(parameters, kParamSpace, STR16("Space Reclaim"), STR16("Space"));
     addReadOnly(parameters, kOutState, STR16("State"));
     addReadOnly(parameters, kOutCaptured, STR16("Captured"));
     addReadOnly(parameters, kOutDnaPass, STR16("DNA Passed"));

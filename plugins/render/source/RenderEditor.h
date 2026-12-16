@@ -31,10 +31,9 @@ class RenderMeters;
 // The faceplate: background, controls and live displays. Built by the editor, and by the snapshot tool (offscreen).
 struct RenderPanel {
     VSTGUI::CViewContainer* root = nullptr; // owned by whoever adds it to a frame (or forgets it)
-    std::array<VSTGUI::CControl*, 13> controls{};
+    std::array<VSTGUI::CControl*, 14> controls{};
     hem::ui::LampButton* analyze = nullptr;
     hem::ui::LampButton* render = nullptr;
-    hem::ui::NotBuiltKnob* space = nullptr;
     RenderScreen* screen = nullptr;
     RenderScope* scope = nullptr;
     RenderWave* wave = nullptr;

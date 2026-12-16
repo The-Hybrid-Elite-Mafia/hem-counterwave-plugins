@@ -42,7 +42,7 @@ private:
 
     std::unique_ptr<RenderCore> core_;
     // parameter values (normalised), written and read on the audio thread; setState may run on the UI thread
-    std::atomic<double> p_[13]{};
+    std::atomic<double> p_[14]{};
     bool analyzeDown_ = false, renderDown_ = false;
     int outCounter_ = 0;
     double sampleRate_ = 48000.0;

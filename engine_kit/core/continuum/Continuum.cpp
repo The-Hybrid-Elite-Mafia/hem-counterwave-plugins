@@ -1,4 +1,5 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// PLUGIN CHANGES: the "dereverb" (Space Reclaim) slot from app commit fdef8c7 (v1.3.0), marked "SPACE RECLAIM".
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "core/continuum/Continuum.h"
 
@@ -9,6 +10,7 @@
 #include "engines/declip/Declip.h"
 #include "engines/decrackle/Decrackle.h"
 #include "engines/defizz/Defizz.h"
+#include "engines/dereverb/Dereverb.h" // SPACE RECLAIM
 #include "engines/denoise/Denoise.h"
 #include "engines/dethump/Dethump.h"
 #include "engines/hum/HumNull.h"
@@ -55,6 +57,10 @@ const SlotInfo kInfo[] = {
      "only the fitted steady tones are subtracted", "everything that is not a never-moving tone", "nothing"},
     {"denoise", "Noise-floor reduction", Scale::Global, residual::Provenance::Statistical, false, 0, 0, 0.0, 0.0,
      "the steady hiss floor is reduced", "notes and their tails above the floor", "the noise estimate (statistical)"},
+    {"dereverb", "Reverb tail reduction (Space Reclaim)", Scale::Global, residual::Provenance::Statistical, false, 120, 0, 0.0, 0.0,
+     "diffuse room / reverb sound is turned down where it is clearly decorrelated between left and right",
+     "dry, coherent sound (vocals, bass, drums in the centre), attacks, everything below 120 Hz",
+     "the reverb estimate (statistical)"}, // SPACE RECLAIM (app v1.3.0)
     {"defizz", "Fizz smoothing", Scale::Local, residual::Provenance::Deterministic, false, 4000, 0, 0.05, 0.05,
      "flickering high bands are smoothed", "everything below 4 kHz", "nothing"},
     {"spectral", "Haze, sibilance and resonance cleanup", Scale::Local, residual::Provenance::Deterministic, false, 2000, 0, 0.05, 0.05,
@@ -81,6 +87,7 @@ std::unique_ptr<IEngine> makeEngine(const std::string& id) {
     if (id == "dethump") return std::make_unique<dethump::DethumpEngine>();
     if (id == "hum") return std::make_unique<hum::HumEngine>();
     if (id == "denoise") return std::make_unique<denoise::DenoiseEngine>();
+    if (id == "dereverb") return std::make_unique<dereverb::DereverbEngine>(); // SPACE RECLAIM
     if (id == "defizz") return std::make_unique<defizz::DefizzEngine>();
     if (id == "warble") return std::make_unique<warble::WarbleEngine>();
     if (id == "stereo") return std::make_unique<stereo::StereoEngine>();
@@ -95,6 +102,7 @@ bool actionable(const std::string& slot, const DetectedEvent& e, bool deep) {
     if (slot == "dethump") return e.kind == "pulse";
     if (slot == "hum") return e.kind == "hum" || e.kind == "steady-tone";
     if (slot == "denoise") return e.kind == "noise-floor";
+    if (slot == "dereverb") return e.kind == "excess-reverb"; // SPACE RECLAIM
     if (slot == "defizz") return e.kind == "fizz";
     if (slot == "warble") return e.kind == "warble";
     if (slot == "stereo") return e.kind == "polarity-inverted" || e.kind == "channel-delay" || e.kind == "bass-out-of-phase";
@@ -198,6 +206,7 @@ std::expected<SlotRun, std::string> detectSlot(const std::string& id, const Audi
     auto eng = makeEngine(id);
     if (!eng) return std::unexpected("unknown engine slot " + id);
     if (auto c = eng->configure(y.sampleRate(), y.channels()); !c) return std::unexpected(id + ": " + c.error());
+    if (id == "dereverb" && s.forceReverbReduction) (void)eng->setParameter("force", 1.0); // SPACE RECLAIM
     r.detection = eng->detect(y);
     r.approved.engineId = r.detection.engineId;
     r.approved.diagnostics = r.detection.diagnostics;
@@ -343,7 +352,7 @@ double slotStrengthOf(const Settings& s, const std::string& id) {
 std::expected<Plan, std::string> analyze(const AudioBuffer& x, const Settings& s) {
     if (x.channels() < 1 || x.frames() == 0) return std::unexpected("Continuum: empty audio");
     for (const auto& id : s.skip)
-        if (!infoFor(id)) return std::unexpected("Continuum: unknown slot '" + id + "' (use " + std::string("declip, declick, decrackle, dethump, hum, denoise, defizz, spectral, warble, stereo, air)"));
+        if (!infoFor(id)) return std::unexpected("Continuum: unknown slot '" + id + "' (use " + std::string("declip, declick, decrackle, dethump, hum, denoise, dereverb, defizz, spectral, warble, stereo, air)"));
     if (!(s.strength >= 0.0 && s.strength <= 1.0)) return std::unexpected("Continuum: strength must be 0-100%");
     for (const auto& [id, v] : s.slotStrength) {
         if (!infoFor(id)) return std::unexpected("Continuum: unknown slot '" + id + "' in the per-module strengths");
@@ -382,6 +391,11 @@ std::expected<Plan, std::string> analyze(const AudioBuffer& x, const Settings& s
         a.estimated = info.estimated;
         if (s.skip.count(id)) {
             a.abstainReason = "switched off by you";
+            p.actions.push_back(std::move(a));
+            continue;
+        }
+        if (id == std::string("dereverb") && !s.allowReverbReduction) { // SPACE RECLAIM (as in the app)
+            a.abstainReason = "off unless you switch it on: reverb in a mix is usually meant to be there";
             p.actions.push_back(std::move(a));
             continue;
         }
