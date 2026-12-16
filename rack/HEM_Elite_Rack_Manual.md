@@ -6,6 +6,12 @@ really works. This one manual covers all of them.
 **Batch 1 (in this download):** Parametric EQ, Master Limiter, Sub-Bass & 808 Architect, Transient Shaper,
 MixBond, Tape Saturator, LevelPilot. More plates follow in later batches, and each gets its chapter here.
 
+**New in version 0.2.0:** every plate now uses photoreal 3D controls (knobs, faders, buttons, lights and VU meters
+rendered in Blender), a double-resolution frame that stays sharp on 4K and 200 % screens, and smoky glass with the
+circuit board faintly behind it. Every dial and slider now **starts at 0** unless the job needs a set value (a
+frequency, a time, a ratio, MIX at 100 %, the limiter's -1 dB ceiling). So a fresh plugin does nothing until you
+turn something up.
+
 ---
 
 ## Part 1. Install (Windows, 64-bit and 32-bit)
@@ -125,7 +131,7 @@ parts.
 ### 3. Sub-Bass & 808 Architect
 **For:** making 808s and sub bass hit hard, stay in tune with the song and play nicely with the kick.
 **Where:** on the 808 or bass track.
-**Quick start:** preset **Trap Sub Boom** or **Clean 808 Glue**. Send the kick to the side-chain and switch **DUCK** on.
+**Quick start:** preset **Trap Sub Boom** or **Clean 808 Glue**. Send the kick to the side-chain, switch **DUCK** on and turn its **AMOUNT** up (it starts at 0 dB).
 
 | Control | What it does |
 |---|---|
@@ -135,7 +141,7 @@ parts.
 | **OUTPUT TRIM** ±12 dB + **SOFT / HARD / NO CLIP** | Final level. SOFT rounds off peaks over -0.3 dB; HARD clips at -0.8 dB; NO CLIP leaves peaks alone. |
 | **CHARACTER** | **CLEAN 808**, **SUB BOOM** (adds an octave-down sub), **ANALOG WEIGHT**, **CHEST PUNCH**, **CUSTOM** (flat). |
 | **MONO-LOCK 120 Hz** | Everything under 120 Hz goes mono: solid on club systems and phones. |
-| **DUCK** (power) + AMOUNT, ATTACK, RELEASE, FREQ | Turns the 808 down when the kick hits so both are heard. Needs the kick on the side-chain (without it, it ducks from its own hits). |
+| **DUCK** (power) + AMOUNT, ATTACK, RELEASE, FREQ | Turns the 808 down when the kick hits so both are heard. AMOUNT starts at 0 dB: turn it up to hear the duck. Needs the kick on the side-chain (without it, it ducks from its own hits). |
 | **PHASE ALIGN** (power) + INVERT, LINK L/R, ANGLE | Rotates the 808's phase so it adds to the kick instead of cancelling it. Turn ANGLE while listening to kick + 808: stop where the low end is biggest. |
 | **TRACKING** (power) AUTO / MANUAL + SENSITIVITY, NOTE | Finds the 808's note so the filters follow it. In MANUAL type the note yourself. |
 | **LOW-CUT** (power) + FREQ | Removes sub-sonic rumble below the note (default 20 Hz). |
@@ -190,12 +196,12 @@ parts.
 
 | Control | What it does |
 |---|---|
-| **DRIVE** 0-100 | How hard the signal hits the tape. Quiet parts keep their level; loud parts get rounded and warmer. 50 = normal. |
+| **DRIVE** 0-100 | How hard the signal hits the tape. Quiet parts keep their level; loud parts get rounded and warmer. Starts at 0 (clean tape tone); 50 = normal saturation. |
 | **BIAS** -12..+12 | Like a real machine's bias. Minus (under-bias) = grittier and brighter; plus (over-bias) = cleaner and darker. |
 | **TAPE TYPE** A 456 / GP9 / QTR | Three tape stocks. **A 456**: classic warm, saturates early. **GP9**: more headroom, cleaner. **QTR**: consumer quarter-track, saturates easily, lo-fi. |
 | **SPEED** 7.5 / 15 IPS | **15 IPS**: tight low end (head bump around 50 Hz), full highs. **7.5 IPS**: bigger, deeper bump around 30 Hz and softer highs. |
 | **TAPE FORMULA** CLEAN / WARM / THICK | CLEAN hits the tape lighter; WARM adds a little low-mid and softens the top; THICK hits harder and adds body around 120 Hz. |
-| **HF ROLLOFF** 2-20 kHz | Gently rolls off the top. 20K = open. |
+| **HF ROLLOFF** 2-20 kHz | Gently rolls off the top. Starts at 20K = open (off). |
 | **WOW & FLUTTER** 0-100 % | The gentle pitch wobble of a tape transport. 0 = rock steady; 20 % = old reel; 60 %+ = cassette. |
 | **TAPE** button | Tape in/out (out = untouched, still time-aligned). **hit** shows how hard the tape is squeezing. |
 | **OUTPUT** ±24 dB, **MIX** | Final level and blend with the untouched sound. |
