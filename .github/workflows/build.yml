@@ -32,7 +32,7 @@ jobs:
       - name: Configure (MSVC x64, Ninja, AVX2, Release with debug symbols for crash stacks)
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DHEM_ENABLE_AVX2=ON "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF"
       - name: Build
-        run: cmake --build build --parallel --target HEM_CounterWave_Render HEM_Sibilance_Zero HEM_Hum_Null HEM_Resonance_Guard HEM_Haze_Clean HEM_Declip_Live HEM_Analysis_Meters HEM_GraphicForge hem_plugin_tests render_plugin_tests sibilance_core_tests sibilance_plugin_tests hum_core_tests humnull_plugin_tests resonance_core_tests resonance_plugin_tests haze_core_tests haze_plugin_tests declip_core_tests declip_plugin_tests analysis_core_tests analysis_plugin_tests graphicforge_core_tests graphicforge_plugin_tests validator hem_render_tool
+        run: cmake --build build --parallel --target HEM_CounterWave_Render HEM_Sibilance_Zero HEM_Hum_Null HEM_Resonance_Guard HEM_Haze_Clean HEM_Declip_Live HEM_Analysis_Meters HEM_GraphicForge HEM_DepthMatrix hem_plugin_tests render_plugin_tests sibilance_core_tests sibilance_plugin_tests hum_core_tests humnull_plugin_tests resonance_core_tests resonance_plugin_tests haze_core_tests haze_plugin_tests declip_core_tests declip_plugin_tests analysis_core_tests analysis_plugin_tests graphicforge_core_tests graphicforge_plugin_tests depthmatrix_core_tests depthmatrix_plugin_tests validator hem_render_tool
       - name: Tests (app engine vs plugin, bit identity, real-time safety, every control wired, VST3 validator)
         run: ctest --test-dir build -C Release --output-on-failure --timeout 3000
       - name: Crash stack (only when a test failed)
@@ -49,7 +49,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          foreach ($n in "HEM_CounterWave_Render", "HEM_Sibilance_Zero", "HEM_Hum_Null", "HEM_Resonance_Guard", "HEM_Haze_Clean", "HEM_Declip_Live", "HEM_Analysis_Meters", "HEM_GraphicForge") {
+          foreach ($n in "HEM_CounterWave_Render", "HEM_Sibilance_Zero", "HEM_Hum_Null", "HEM_Resonance_Guard", "HEM_Haze_Clean", "HEM_Declip_Live", "HEM_Analysis_Meters", "HEM_GraphicForge", "HEM_DepthMatrix") {
             Copy-Item -Recurse "build\VST3\Release\$n.vst3" "dist\$n.vst3"
             # a VST3 bundle must be <name>.vst3\Contents\x86_64-win\<name>.vst3 or hosts will not load it
             foreach ($f in "Contents\x86_64-win\$n.vst3", "Contents\Resources\moduleinfo.json") {

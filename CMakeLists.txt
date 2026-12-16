@@ -229,6 +229,19 @@ target_include_directories(graphicforge_core_tests PRIVATE tests ${CW_DIR})
 target_compile_options(graphicforge_core_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME graphicforge_core_tests COMMAND graphicforge_core_tests)
 
+add_library(hem_depthmatrix_core STATIC plugins/depthmatrix/source/DepthMatrixCore.cpp)
+target_include_directories(hem_depthmatrix_core PUBLIC plugins/depthmatrix/source)
+target_compile_options(hem_depthmatrix_core PRIVATE ${HEM_WARNINGS})
+
+add_executable(depthmatrix_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_depthmatrix_core.cpp)
+target_link_libraries(depthmatrix_core_tests PRIVATE hem_depthmatrix_core)
+target_include_directories(depthmatrix_core_tests PRIVATE tests ${CW_DIR})
+target_compile_options(depthmatrix_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME depthmatrix_core_tests COMMAND depthmatrix_core_tests)
+
 # ---------------------------------------------------------------- VST3 plugins
 if(HEM_BUILD_PLUGINS)
   include(cmake/Vst3Sdk.cmake)
@@ -240,10 +253,11 @@ if(HEM_BUILD_PLUGINS)
   add_subdirectory(plugins/declip)
   add_subdirectory(plugins/analysis)
   add_subdirectory(plugins/graphicforge)
+  add_subdirectory(plugins/depthmatrix)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)
-foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core hem_declip_core hem_analysis_core hem_graphicforge_core)
+foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core hem_declip_core hem_analysis_core hem_graphicforge_core hem_depthmatrix_core)
   if(TARGET ${t})
     target_compile_options(${t} PRIVATE ${HEM_ARCH_FLAGS})
   endif()

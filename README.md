@@ -28,8 +28,8 @@ control. These use brand-new engines (the CounterWave engines only clean and rep
 | Plugin | Kind | Latency | Status |
 |--------|------|---------|--------|
 | **HEM GraphicForge** | Ten-band graphic EQ (31 Hz-16 kHz, +-12 dB), ANALOG saturation, polarity, output trim, peak meters | 0 | Built and verified |
-| HEM DepthMatrix | 4 delays + 4 reverbs with a routing matrix | - | Next |
-| HEM ConsoleCore | Console channel strip | - | Planned |
+| **HEM DepthMatrix** | Layered delay & reverb: 4 tape delays + 4 reverbs, routing matrix, 8-strip mixer | 0 | Built and verified |
+| HEM ConsoleCore | Console channel strip | - | Next |
 | HEM ChannelMatrix | Modular channel strip | - | Planned |
 
 ### HEM GraphicForge: how to use it
@@ -44,6 +44,29 @@ control. These use brand-new engines (the CounterWave engines only clean and rep
 - **PRESET** arrows (13 factory presets: EQ Clean, 808 Weight, Banjo Sparkle, Fiddle Air, Hi-Hat Crisp ...), **SAVE**
   (a new User preset file in `%APPDATA%\HEM\GraphicForge\Presets`), **A / B**, **UNDO / REDO** (64 steps), **FLAT**, **HELP**.
 - Default load is the input bit for bit; nothing allocates on the audio thread; about 0.6 % of one core at 48 kHz.
+
+### HEM DepthMatrix: how to use it
+
+Signal flow: input -> the four delays (mixer strips 1-4) -> **ROUTING MATRIX** (each delay sends to PLATE, ROOM, HALL,
+HUGE and/or straight to the OUTPUT) -> the four reverbs come back on strips 5-8 -> **WET / DRY** -> **OUTPUT**.
+
+- **DELAY EDITOR** tabs pick which delay the knobs show. **TIME 1** = left echo, **TIME 2** = right echo (1 ms-2 s,
+  measured to the sample); **SYNC** puts them on the song tempo in notes (1/64 .. 2/1, dotted and triplet; the box under
+  SYNC = TIME 1's note). **FEEDBACK** (tape-toned, soft-saturated: stable even at 100 %), **OFFSET** (pulls left/right
+  apart), **MOD DEPTH / RATE** (tape wow and flutter).
+  - **DUAL ECHO** stereo echo; **TRIGGER ECHO** only the hits (AUTO: a 6 dB jump over the recent level) or only while
+    you hold **MANUAL** (dub throws), ENABLE off = everything; **SLAPBACK** one tape slap, **VSO** 7.5 / 15 / 30 IPS =
+    dark / classic / bright; **ENSEMBLE** six moving voices 5-40 ms behind, **NARROW .. WIDE**.
+- **REVERB EDITOR** tabs: PLATE, ROOM, HALL, HUGE (8-line feedback delay networks). **RT** = decay time to -60 dB
+  (0.1-20 s, measured within 20 %), **RT LOW** below 250 Hz, **RT HIGH** above 4 kHz, **PREDELAY** 0-500 ms, **SIZE**
+  50-200 % (the mockup printed "HUGE DECAY" on this knob for every reverb; it is the room size).
+- **ROUTING MATRIX**: 20 send knobs, OFF (fully left) or -48 .. +6 dB.
+- **Mixer strips**: fader +12 .. -48 dB (the mockup's scale printed -24 twice; fixed), bottom = silent; **HP** 20 Hz-1 kHz,
+  **LP** 1-20 kHz; **EN** off = that engine is switched off (no CPU); **SOLO** (solo in place), **MUTE**.
+- **INPUT / OUTPUT** -24 .. +24 dB with peak meters, **WET / DRY** (0 % = the input, bit for bit), **LOCK MIX** (presets
+  and A/B keep your WET / DRY), **MASTER BYPASS**, 10 factory presets (Dub Throw, Country Slap, Banjo Space, Vocal Plate,
+  Fiddle Hall, Wide Ensemble ...), **SAVE**, **A / B**, **UNDO / REDO**, **HELP** (the ? button or HELP).
+- All 132 sound controls are proved wired through a simulated host. About 6-8 % of one core with all 8 engines running.
 
 ## HEM Analysis Meters: how to use it
 

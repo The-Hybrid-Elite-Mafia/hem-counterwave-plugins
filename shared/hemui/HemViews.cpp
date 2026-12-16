@@ -69,12 +69,38 @@ void FilmKnob::draw(CDrawContext* ctx) {
     const float v = std::clamp(getValueNormalized(), 0.0f, 1.0f);
     const double deg = sweep0_ + (sweep1_ - sweep0_) * v;
     const double pos = std::clamp((deg - kStartDeg) / (kEndDeg - kStartDeg), 0.0, 1.0);
-    drawFrame(ctx, strip_, frames_, static_cast<int>(std::lround(pos * static_cast<double>(frames_ - 1))), r);
-    // amber value arc just outside the cap (the plate's own ring stays as the scale)
-    if (arcRadius_ > 0.0 && v > 0.0f) {
-        const CPoint c = r.getCenter();
-        drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 4.0, CColor(255, 140, 0, 70));
-        drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 1.6, kAmber);
+    if (strip_) drawFrame(ctx, strip_, frames_, static_cast<int>(std::lround(pos * static_cast<double>(frames_ - 1))), r);
+    const CPoint c = r.getCenter();
+    if (arcW_ > 0.0 || ptrW_ > 0.0) ctx->setDrawMode(kAntiAliasing | kNonIntegralMode); // live-drawn arc and pointer
+    if (arcRadius_ > 0.0 && arcW_ <= 0.0) {
+        // amber value arc just outside the cap (the plate's own ring stays as the scale)
+        if (v > 0.0f) {
+            drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 4.0, CColor(255, 140, 0, 70));
+            drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 1.6, kAmber);
+        }
+    } else if (arcRadius_ > 0.0) {
+        // glowing arc in the knob's well, from arcFrom to the value
+        const double from = sweep0_ + (sweep1_ - sweep0_) * std::clamp(static_cast<double>(arcFrom_), 0.0, 1.0);
+        const double a0 = std::min(from, deg), a1 = std::max(from, deg);
+        if (a1 - a0 > 0.5) {
+            const CColor& k = arcCol_;
+            drawArcLine(ctx, c, arcRadius_, a0, a1, arcW_ * 3.2, CColor(k.red, k.green, k.blue, 40));
+            drawArcLine(ctx, c, arcRadius_, a0, a1, arcW_ * 1.9, CColor(k.red, k.green, k.blue, 90));
+            drawArcLine(ctx, c, arcRadius_, a0, a1, arcW_, k);
+            drawArcLine(ctx, c, arcRadius_, a0, a1, std::max(0.8, arcW_ * 0.35),
+                        CColor(static_cast<uint8_t>(std::min(255, k.red + 120)), static_cast<uint8_t>(std::min(255, k.green + 60)),
+                               static_cast<uint8_t>(std::min(255, k.blue + 60)), 200));
+        }
+    }
+    if (ptrW_ > 0.0 && ptrR1_ > ptrR0_) {
+        const CPoint p0 = polar(c, ptrR0_, deg), p1 = polar(c, ptrR1_, deg);
+        ctx->setLineStyle(kLineSolid);
+        ctx->setFrameColor(CColor(ptrCol_.red, ptrCol_.green, ptrCol_.blue, 70));
+        ctx->setLineWidth(ptrW_ * 2.6);
+        ctx->drawLine(p0, p1);
+        ctx->setFrameColor(ptrCol_);
+        ctx->setLineWidth(ptrW_);
+        ctx->drawLine(p0, p1);
     }
     setDirty(false);
 }
@@ -460,6 +486,7 @@ SelectButton::SelectButton(const CRect& r, IControlListener* l, int32_t controlT
 }
 
 bool SelectButton::lit() const {
+    if (mode_ == Mode::Exact) return std::abs(getValueNormalized() - target_) < 0.02f;
     const bool on = getValueNormalized() > 0.5f;
     if (mode_ == Mode::Select) return on == (target_ > 0.5f);
     return on != invert_;
@@ -472,7 +499,7 @@ void SelectButton::draw(CDrawContext* ctx) {
 
 void SelectButton::onMouseDownEvent(MouseDownEvent& e) {
     if (!e.buttonState.isLeft()) return;
-    const float v = mode_ == Mode::Select ? target_ : (getValueNormalized() > 0.5f ? 0.0f : 1.0f);
+    const float v = mode_ != Mode::Toggle ? target_ : (getValueNormalized() > 0.5f ? 0.0f : 1.0f);
     beginEdit();
     setValueNormalized(v);
     valueChanged();

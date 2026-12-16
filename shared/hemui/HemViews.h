@@ -46,6 +46,13 @@ public:
     // Travel of the cap in degrees (0 = 12 o'clock, clockwise positive). Default -135..+135. The film strip must cover
     // -135..+135; a narrower sweep (a selector whose printed positions sit closer together) picks frames inside it.
     void setSweep(double startDeg, double endDeg) { sweep0_ = startDeg; sweep1_ = endDeg; }
+    // Live-drawn parts for knobs whose cap is printed on the plate (strip may then be null):
+    //   arc style: colour + core width of the glowing value arc (default: thin amber); arcFrom: where the arc starts
+    //   (0 = left end; 0.5 = from 12 o'clock, for +/- knobs)
+    void setArcStyle(const VSTGUI::CColor& col, double width) { arcCol_ = col; arcW_ = width; }
+    void setArcFrom(float normalized) { arcFrom_ = normalized; }
+    //   pointer: a glowing line from r0 to r1 (px from the centre) at the knob's angle
+    void setPointer(double r0, double r1, double width, const VSTGUI::CColor& col) { ptrR0_ = r0; ptrR1_ = r1; ptrW_ = width; ptrCol_ = col; }
     CLASS_METHODS(FilmKnob, CControl)
 private:
     VSTGUI::SharedPointer<VSTGUI::CBitmap> strip_;
@@ -56,6 +63,11 @@ private:
     float startValue_ = 0.0f;
     double arcRadius_ = 0.0;
     double sweep0_ = -135.0, sweep1_ = 135.0;
+    VSTGUI::CColor arcCol_{255, 140, 0, 255};
+    double arcW_ = 0.0;            // 0 = the original thin amber arc
+    float arcFrom_ = 0.0f;
+    double ptrR0_ = 0.0, ptrR1_ = 0.0, ptrW_ = 0.0;
+    VSTGUI::CColor ptrCol_{0, 240, 255, 255};
     ReadoutFn readout_;
 };
 
@@ -164,7 +176,8 @@ private:
 //   Toggle: pressing flips the parameter; lit while it is on (or while it is off, with invertLamp).
 class SelectButton : public VSTGUI::CControl {
 public:
-    enum class Mode { Select, Toggle };
+    //   Exact: one of several sharing a list parameter (tabs, 3-way switches): lit while the parameter is at `target`.
+    enum class Mode { Select, Toggle, Exact };
     SelectButton(const VSTGUI::CRect& r, VSTGUI::IControlListener* l, int32_t tag, VSTGUI::CBitmap* frames2, Mode mode, float target = 1.0f,
                  bool invertLamp = false);
     bool lit() const;
