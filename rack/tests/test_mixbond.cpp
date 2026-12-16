@@ -212,6 +212,8 @@ TEST(mixbond_real_song_no_clip_and_meters) {
     }
     MixBondEngine e;
     rack::Telemetry t;
+    rack::applyDefaults(info(), e);
+    e.prepare(48000, 256, 2);
     const Buf o = run(info(), s, {{kThreshold, -10.0}}, 256, &e);
     e.publish(t);
     INFO("meters: GR %.1f dB, max %.1f dB, out L %.1f dBFS", t.get(kTGr), t.get(kTGrMax), t.get(kTOutL));

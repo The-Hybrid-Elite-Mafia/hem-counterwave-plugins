@@ -104,6 +104,9 @@ hem_rack_plugin(TransientShaper transient
 hem_rack_plugin(MixBond mixbond
   CORE ${RACK_DIR}/plugins/mixbond/MixBondParams.cpp ${RACK_DIR}/plugins/mixbond/MixBondEngine.cpp
   TEST ${RACK_DIR}/tests/test_mixbond.cpp)
+hem_rack_plugin(TapeSaturator tape
+  CORE ${RACK_DIR}/plugins/tape/TapeParams.cpp ${RACK_DIR}/plugins/tape/TapeEngine.cpp
+  TEST ${RACK_DIR}/tests/test_tape.cpp)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
