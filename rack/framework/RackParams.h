@@ -69,7 +69,7 @@ struct Param {
         double v = plain;
         if (std::fabs(v) < 0.5 * std::pow(10.0, -decimals)) v = 0.0; // no "-0.0"
         const bool plus = unit == "dB" && min < 0.0 && v > 0.0;
-        std::snprintf(b, sizeof b, "%s%.*f%s%s", plus ? "+" : "", decimals, v, unit.empty() ? "" : " ", unit.c_str());
+        std::snprintf(b, sizeof b, "%s%.*f%s%s", plus ? "+" : "", decimals, v, unit.empty() || unit[0] == ':' ? "" : " ", unit.c_str()); // "4.0:1"
         return b;
     }
     // parse what a user typed in the host ("12", "-3 dB", "1.5k", "on")

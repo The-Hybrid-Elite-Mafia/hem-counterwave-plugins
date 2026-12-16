@@ -56,8 +56,9 @@ void CompEngineBase::configure() {
     for (auto& w : pre_) w.drive = drive_ * 2.2;
     const double col = color_ > 0.0 ? color_ : (character_ == Character::Vintage ? 0.6 : 0.0);
     for (auto& w : post_) { w.drive = col; w.bias = 0.15; }
-    // AUTO GAIN: gives back half of what a full-scale peak would lose (keeps the level near the bypassed one)
-    autoDb_ = autoGain_ ? 0.5 * core_.curve(0.0 - thr_) : 0.0;
+    // AUTO GAIN: gives back exactly what a typical program level (-18 dBFS, 0 VU) loses, so the average loudness stays
+    // where it was while the louder peaks still come down
+    autoDb_ = autoGain_ ? core_.curve(-18.0 - thr_) : 0.0;
     makeup_ = dbToLin(makeupDb_ + autoDb_);
     mixG_ = std::clamp(mix_, 0.0, 1.0);
     inG_ = dbToLin(inDb_);
@@ -80,6 +81,22 @@ void CompEngineBase::process(const float* const* in, float* const* out, int chan
     extHold_ = std::max(0, extHold_ - frames);
     const int lat = os_ ? ovs_[0].latency() : 0;
     grBlockMax_ = 0.0f;
+    // switched off and fully faded out: pass the (latency-aligned) dry signal and keep the DSP idle
+    if (bypass_ && byMix_ >= 1.0) {
+        for (int i = 0; i < frames; ++i)
+            for (int c = 0; c < 2; ++c) {
+                const float x = in[c < nch ? c : 0][i];
+                dry_[static_cast<std::size_t>(c)].push(x);
+                const float y = dry_[static_cast<std::size_t>(c)].tap(lat);
+                if (c < nch) out[c][i] = y;
+                inM_[static_cast<std::size_t>(c)].push(x);
+                outM_[static_cast<std::size_t>(c)].push(y);
+            }
+        core_.reset();
+        grMax_ *= 0.97;
+        glow_ *= 0.9;
+        return;
+    }
     for (int i = 0; i < frames; ++i) {
         double x[2] = {in[0][i], nch > 1 ? in[1][i] : in[0][i]};
         double w[2], dryv[2];
