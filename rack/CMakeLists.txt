@@ -148,6 +148,10 @@ hem_rack_plugin(StereoDelay stereodelay
   CORE ${RACK_DIR}/plugins/stereodelay/StereoDelayParams.cpp ${RACK_DIR}/plugins/stereodelay/StereoDelayEngine.cpp
   TEST ${RACK_DIR}/tests/test_stereodelay.cpp)
 
+hem_rack_plugin(Reverb reverb
+  CORE ${RACK_DIR}/plugins/reverb/ReverbParams.cpp ${RACK_DIR}/plugins/reverb/ReverbEngine.cpp
+  TEST ${RACK_DIR}/tests/test_reverb.cpp)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
