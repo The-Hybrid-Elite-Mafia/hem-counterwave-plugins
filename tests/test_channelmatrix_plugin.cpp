@@ -39,9 +39,21 @@ struct Stereo {
     std::vector<float> l, r;
 };
 
+// Gaussian noise that is the same on every compiler (std::normal_distribution is not: MSVC and libstdc++ differ,
+// so a level-dependent check could pass on one and not the other). mt19937's raw output is fixed by the standard.
+struct PortableGauss {
+    std::mt19937 rng;
+    explicit PortableGauss(unsigned seed) : rng(seed) {}
+    double uniform() { return (static_cast<double>(rng()) + 0.5) / 4294967296.0; }
+    double operator()(std::mt19937&) {
+        const double u1 = uniform(), u2 = uniform();
+        return std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * 3.14159265358979 * u2);
+    }
+};
+
 Stereo music(double seconds, double gain = 1.0) {
     std::mt19937 rng(11);
-    std::normal_distribution<double> nd(0.0, 1.0);
+    PortableGauss nd(11);
     const std::size_t n = static_cast<std::size_t>(seconds * kFs);
     Stereo s{std::vector<float>(n), std::vector<float>(n)};
     double a = 0.0, b = 0.0;
@@ -54,6 +66,34 @@ Stereo music(double seconds, double gain = 1.0) {
         const double tone = 0.04 * std::sin(2 * 3.14159265 * 440.0 * t);
         s.l[i] = static_cast<float>(gain * (hit + pluck + 0.12 * a + tone + 0.03 * nd(rng)));
         s.r[i] = static_cast<float>(gain * (hit * 0.9 + pluck * 0.6 + 0.12 * b + tone * 0.8 + 0.03 * nd(rng)));
+    }
+    return s;
+}
+
+// For the GATE controls: every 250 ms a 660 Hz burst (L -8, R -14 dBFS) that opens the gate, then 40 Hz (-14 dBFS:
+// only the SC HP keeps the gate shut on it), then 8 kHz (-14 dBFS: only the SC LP keeps it shut), over -50 dBFS hiss.
+// Built from sines and the portable noise only, so it is identical on every compiler.
+Stereo gateSignal(double seconds) {
+    PortableGauss nd(5);
+    std::mt19937 unused;
+    const std::size_t n = static_cast<std::size_t>(seconds * kFs);
+    Stereo s{std::vector<float>(n), std::vector<float>(n)};
+    const double tw = 2.0 * 3.14159265358979;
+    const auto amp = [](double db) { return std::pow(10.0, db / 20.0); };
+    for (std::size_t i = 0; i < n; ++i) {
+        const double t = static_cast<double>(i) / kFs, ph = std::fmod(t, 0.25);
+        double l = 0.0, r = 0.0;
+        if (ph < 0.08) {
+            const double w = std::sin(tw * 660.0 * t);
+            l = amp(-8.0) * w;
+            r = amp(-14.0) * w;
+        } else if (ph < 0.16) {
+            l = r = amp(-14.0) * std::sin(tw * 40.0 * t);
+        } else {
+            l = r = amp(-14.0) * std::sin(tw * 8000.0 * t);
+        }
+        s.l[i] = static_cast<float>(l + amp(-50.0) * nd(unused));
+        s.r[i] = static_cast<float>(r + amp(-50.0) * nd(unused));
     }
     return s;
 }
@@ -249,10 +289,11 @@ TEST(cm_plugin_every_control_is_wired) {
     // GraphicForge sits in the INSERT (OUTPUT -6 dB) so the INSERT controls have something to act on
     const PluginEntry gf = entryFor("HEM_GraphicForge.vst3");
     CHECK(!gf.uid.empty());
-    const Stereo x = music(1.0);
-    const Stereo key = sine(1.0, 120.0, -3.0);
+    const Stereo music1 = music(1.0), gateSig = gateSignal(1.0);
+    const Stereo keyLow = sine(1.0, 120.0, -3.0), keyHigh = sine(1.0, 12000.0, -3.0); // KEY LP needs something above 8 kHz
     const Params base = defaultParams();
-    int wired = 0, silent = 0, failures = 0;
+    int wired = 0, silent = 0, failures = 0, weakestId = -1;
+    double weakest = 0.0;
     for (int id = 0; id < kSnapshotParams; ++id) {
         Params p = base;
         const auto put = [&](ParamID pid, double v) { p[pid] = v; };
@@ -264,10 +305,13 @@ TEST(cm_plugin_every_control_is_wired) {
         if (id == kParamLowType || id == kParamLowFreq || id == kParamLowQ) put(kParamLowGain, linNorm(6.0, -18.0, 18.0));
         if (id == kParamB1Freq || id == kParamB1Type || id == kParamB1Out) put(kParamB1Thresh, linNorm(-40.0, -60.0, 0.0));
         if (id == kParamB2Freq || id == kParamB2Type || id == kParamB2Out) put(kParamB2Thresh, linNorm(-50.0, -60.0, 0.0));
-        if (id == kParamGateEnable || id == kParamGateMode || id == kParamGateExpand || id == kParamGateFloor || id == kParamGateClose || id == kParamGateAttack ||
-            id == kParamGateRelease || id == kParamGateScHp || id == kParamGateScLp || id == kParamGateHpFreq || id == kParamGateLpFreq ||
-            id == kParamGateLink)
-            put(kParamGateThresh, linNorm(-12.0, -60.0, 0.0));
+        const bool gateParam = id >= kParamGateEnable && id <= kParamGateLink;
+        if (gateParam) { // the gate on its own signal: no compressor / dual dynamics changing the levels it sees
+            put(kParamCompEnable, 0.0);
+            put(kParamDualEnable, 0.0);
+            put(kParamGateThresh, linNorm(-20.0, -60.0, 0.0));
+            put(kParamGateClose, linNorm(-24.0, -60.0, 0.0));
+        }
         if (id == kParamGateHpFreq) put(kParamGateScHp, 1.0);
         if (id == kParamGateLpFreq) put(kParamGateScLp, 1.0);
         if (id == kParamGateScLp) put(kParamGateLpFreq, logNorm(1500.0, 1000.0, 20000.0));
@@ -299,6 +343,8 @@ TEST(cm_plugin_every_control_is_wired) {
         put(static_cast<ParamID>(id), v);
         Params without = p;
         without[static_cast<std::size_t>(id)] = v0;
+        const Stereo& x = gateParam ? gateSig : music1;
+        const Stereo& key = id == kParamKeyLp ? keyHigh : keyLow;
         Host h(useKey);
         h.setAll(p);
         std::string err;
@@ -314,6 +360,10 @@ TEST(cm_plugin_every_control_is_wired) {
         const Stereo ref = refRun(p), before = refRun(without);
         const double change = diffDb(out, before);
         const bool ok = same(out, ref) && (expectChange ? change > -60.0 : change < -200.0);
+        if (expectChange && (weakestId < 0 || change < weakest)) {
+            weakest = change;
+            weakestId = id;
+        }
         if (!ok) {
             ++failures;
             INFO("param %d (%s): host == engine %s, change %.1f dB (%s)", id, paramText(static_cast<std::uint32_t>(id)).title, same(out, ref) ? "yes" : "NO",
@@ -324,6 +374,7 @@ TEST(cm_plugin_every_control_is_wired) {
     INFO("%d sound controls moved through the host with GraphicForge in the INSERT: %d change the sound and match the engine exactly, "
          "%d display-only / no-op proved silent; %d failed",
          kSnapshotParams, wired, silent, failures);
+    INFO("smallest change of a sound control: %.1f dB (%s); the pass line is -60 dB", weakest, paramText(static_cast<std::uint32_t>(weakestId)).title);
     CHECK(failures == 0);
 }
 
