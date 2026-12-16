@@ -22,19 +22,8 @@ std::string fmt(const char* f, double v) {
 
 // a round status lamp with its caption underneath
 void lamp(UiBuilder& b, double cx, double cy, int slot, CColor on, const std::string& caption) {
-    b.live(CRect(cx - 11, cy - 11, cx + 11, cy + 11), [slot, on](CDrawContext* c, const CRect& r, UiContext& u) {
-        c->setDrawMode(kAntiAliasing | kNonIntegralMode);
-        const bool lit = u.tele(slot) > 0.5f;
-        if (lit)
-            for (int i = 3; i >= 1; --i) {
-                c->setFillColor(col::alpha(on, 40 * (4 - i)));
-                c->drawEllipse(CRect(r).inset(3 - i, 3 - i), kDrawFilled);
-            }
-        c->setFillColor(lit ? on : CColor(40, 44, 50, 255));
-        c->drawEllipse(CRect(r).inset(4, 4), kDrawFilled);
-        c->setFrameColor(CColor(0, 0, 0, 200));
-        c->setLineWidth(1.2);
-        c->drawEllipse(CRect(r).inset(4, 4), kDrawStroked);
+    b.live(CRect(cx - 14, cy - 14, cx + 14, cy + 14), [slot, on](CDrawContext* c, const CRect& r, UiContext& u) {
+        skin::led(c, u, CRect(r).inset(3, 3), on, u.tele(slot) > 0.5f);
     }, [slot](UiContext& u) { return u.tele(slot) > 0.5f ? 1.0 : 0.0; });
     b.label(CRect(cx - 60, cy + 13, cx + 60, cy + 30), caption, 11.5, col::label);
 }
@@ -43,9 +32,10 @@ void lamp(UiBuilder& b, double cx, double cy, int slot, CColor on, const std::st
 void faderScale(UiBuilder& b, const CRect& f, double mn, double mx, const std::vector<double>& marks, bool left) {
     b.paint(left ? CRect(f.left - 46, f.top, f.left - 2, f.bottom) : CRect(f.right + 2, f.top, f.right + 46, f.bottom),
             [f, mn, mx, marks, left](CDrawContext* c, const CRect& r) {
-                const double capL = f.getWidth() * 0.6, len = f.getHeight() - capL;
+                double at0 = 0.0, at1 = 0.0;
+                Fader::travel(f, false, at0, at1);
                 for (double m : marks) {
-                    const double y = f.bottom - capL / 2 - (m - mn) / (mx - mn) * len;
+                    const double y = at0 + (m - mn) / (mx - mn) * (at1 - at0);
                     c->setFrameColor(CColor(150, 158, 172, 200));
                     c->setLineWidth(1.0);
                     if (left) c->drawLine(CPoint(r.right - 10, y), CPoint(r.right - 2, y));
@@ -60,9 +50,10 @@ void faderScale(UiBuilder& b, const CRect& f, double mn, double mx, const std::v
 // dB marks under a horizontal slider
 void sliderScale(UiBuilder& b, const CRect& f, double mn, double mx, const std::vector<double>& marks) {
     b.paint(CRect(f.left, f.bottom + 2, f.right, f.bottom + 22), [f, mn, mx, marks](CDrawContext* c, const CRect& r) {
-        const double capL = f.getHeight() * 0.6, len = f.getWidth() - capL;
+        double at0 = 0.0, at1 = 0.0;
+        Fader::travel(f, true, at0, at1);
         for (double m : marks) {
-            const double x = f.left + capL / 2 + (m - mn) / (mx - mn) * len;
+            const double x = at0 + (m - mn) / (mx - mn) * (at1 - at0);
             plainText(c, CRect(x - 20, r.top, x + 20, r.bottom), std::to_string(static_cast<int>(m)), 11.5, col::label, kCenterText, false);
         }
     });
@@ -87,8 +78,9 @@ void buildUi(UiBuilder& b) {
     sliderScale(b, ts, -42.0, 0.0, {-42, -36, -30, -24, -18, -12, -6, 0});
     // live: where the vocal is now (amber tick) and where it is being pulled to (cyan tick)
     b.live(CRect(ts.left, ts.bottom + 24, ts.right, ts.bottom + 44), [ts](CDrawContext* c, const CRect& r, UiContext& u) {
-        const double capL = ts.getHeight() * 0.6, len = ts.getWidth() - capL;
-        auto xAt = [&](double db) { return ts.left + capL / 2 + (std::clamp(db, -42.0, 0.0) + 42.0) / 42.0 * len; };
+        double at0 = 0.0, at1 = 0.0;
+        Fader::travel(ts, true, at0, at1);
+        auto xAt = [&](double db) { return at0 + (std::clamp(db, -42.0, 0.0) + 42.0) / 42.0 * (at1 - at0); };
         recess(c, r, 3.0);
         const double lv = u.tele(kTLevel);
         if (lv > -60.0) {

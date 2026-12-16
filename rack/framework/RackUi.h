@@ -14,6 +14,7 @@
 #include "vstgui/lib/cviewcontainer.h"
 
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,23 @@ void glowText(VSTGUI::CDrawContext* ctx, const VSTGUI::CRect& r, const std::stri
 void plainText(VSTGUI::CDrawContext* ctx, const VSTGUI::CRect& r, const std::string& text, double size, const VSTGUI::CColor& c,
                VSTGUI::CHoriTxtAlign align = VSTGUI::kCenterText, bool bold = true);
 void recess(VSTGUI::CDrawContext* ctx, const VSTGUI::CRect& r, double radius, bool lit = false, const VSTGUI::CColor& litCol = col::cyan);
+
+// Skin art: Steve's HEM Elite Rack component library, cut into parts by tools/rack/cut_library.py and shipped in each
+// bundle's Resources. Every view falls back to its vector drawing when a part is missing.
+class UiContext;
+namespace skin {
+inline bool ok(const VSTGUI::CBitmap* b) { return b && b->getWidth() > 2 && b->getHeight() > 2; }
+// the whole bitmap scaled into dst
+void draw(VSTGUI::CDrawContext* c, VSTGUI::CBitmap* b, const VSTGUI::CRect& dst, float alpha = 1.0f);
+// a part of the bitmap (src, in bitmap pixels) scaled into dst
+void drawPart(VSTGUI::CDrawContext* c, VSTGUI::CBitmap* b, const VSTGUI::CRect& src, const VSTGUI::CRect& dst, float alpha = 1.0f);
+// nine-slice: corners keep their shape (scaled by cornerScale), edges and centre stretch; inset in bitmap pixels
+void drawNine(VSTGUI::CDrawContext* c, VSTGUI::CBitmap* b, const VSTGUI::CRect& dst, double inset, double cornerScale, float alpha = 1.0f);
+// the whole bitmap scaled into dst and rotated by deg (clockwise) around dst's centre
+void drawRotated(VSTGUI::CDrawContext* c, VSTGUI::CBitmap* b, const VSTGUI::CRect& dst, double deg);
+// a round status LED (rendered lens in the nearest of red / amber / green / cyan), r = the bezel's box
+void led(VSTGUI::CDrawContext* c, UiContext& u, const VSTGUI::CRect& r, const VSTGUI::CColor& on, bool lit);
+} // namespace skin
 
 // What the faceplate needs from its host (the real editor, or the offscreen screenshot tool).
 class UiContext {
@@ -93,11 +111,14 @@ public:
     virtual double sizeNow() const { return 0.70; }
     // HELP page on/off
     bool helpShown = false;
+    // skin parts by name ("knob_cyan_body" -> knob_cyan_body.png in the bundle); nullptr if the part is missing
+    VSTGUI::CBitmap* skinPart(const std::string& name);
 private:
     std::vector<double> current() const;
     void restore(const std::vector<double>& v);
     std::vector<std::vector<double>> undo_, redo_;
     bool restoring_ = false;
+    std::map<std::string, VSTGUI::SharedPointer<VSTGUI::CBitmap>> skins_;
     std::vector<double> snapshot_;
     std::vector<double> ab_[2];
     bool applying_ = false;
@@ -278,6 +299,8 @@ public:
     void onMouseUpEvent(VSTGUI::MouseUpEvent& e) override;
     void onMouseCancelEvent(VSTGUI::MouseCancelEvent& e) override;
     void onMouseWheelEvent(VSTGUI::MouseWheelEvent& e) override;
+    // where value 0 and value 1 put the cap centre (x for horizontal, y for vertical), so plate scales line up
+    static void travel(const VSTGUI::CRect& r, bool horizontal, double& at0, double& at1);
 private:
     double frac() const;
     double fracAt(const VSTGUI::CPoint& p) const;
@@ -323,11 +346,13 @@ private:
 // The plate itself: frame bitmap (stretched to height) + all the views.
 class Plate : public VSTGUI::CViewContainer {
 public:
-    Plate(double height, VSTGUI::CBitmap* frame);
+    // frame: the crown frame (any resolution; 2x art = 3352 wide), its opening transparent when `glass` is given;
+    // glass: the smoked-glass background drawn in the opening first (cover-fit, never stretched)
+    Plate(double height, VSTGUI::CBitmap* frame, VSTGUI::CBitmap* glass = nullptr);
     void drawBackgroundRect(VSTGUI::CDrawContext* c, const VSTGUI::CRect& upd) override;
     void tickAll();
 private:
-    VSTGUI::SharedPointer<VSTGUI::CBitmap> frame_;
+    VSTGUI::SharedPointer<VSTGUI::CBitmap> frame_, glass_;
 };
 
 class UiBuilder {

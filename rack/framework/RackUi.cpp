@@ -230,22 +230,43 @@ void Knob::draw(CDrawContext* c) {
     c->setDrawMode(kAntiAliasing | kNonIntegralMode);
     const CPoint ce = r.getCenter();
     const double R = r.getWidth() / 2.0;
-    // scale ticks on the plate around the knob
-    if (st_.ticks) {
-        for (int i = 0; i < st_.tickCount; ++i) {
-            const double d = -kSweep + 2.0 * kSweep * i / (st_.tickCount - 1);
-            c->setLineWidth(i == 0 || i == st_.tickCount - 1 || (st_.bipolar && i == st_.tickCount / 2) ? 2.2 : 1.4);
-            c->setFrameColor(CColor(150, 158, 170, 200));
-            c->drawLine(polar(ce, R * 0.93, d), polar(ce, R * 1.0, d));
-        }
-    }
-    // value arc between ticks and the skirt
     const double deg = -kSweep + 2.0 * kSweep * v;
-    const double from = st_.bipolar ? 0.0 : -kSweep;
-    const double a0 = std::min(from, deg), a1 = std::max(from, deg);
-    arc(c, ce, R * 0.86, -kSweep, kSweep, 3.0, CColor(0, 0, 0, 150));
-    arc(c, ce, R * 0.86, a0, a1, 7.0, col::alpha(st_.arc, 50));
-    arc(c, ce, R * 0.86, a0, a1, 3.0, st_.arc);
+    // scale ticks on the plate around the knob and the lit value arc between ticks and the skirt
+    const auto scale = [&] {
+        if (st_.ticks) {
+            for (int i = 0; i < st_.tickCount; ++i) {
+                const double d = -kSweep + 2.0 * kSweep * i / (st_.tickCount - 1);
+                c->setLineWidth(i == 0 || i == st_.tickCount - 1 || (st_.bipolar && i == st_.tickCount / 2) ? 2.2 : 1.4);
+                c->setFrameColor(CColor(150, 158, 170, 200));
+                c->drawLine(polar(ce, R * 0.93, d), polar(ce, R * 1.0, d));
+            }
+        }
+        const double from = st_.bipolar ? 0.0 : -kSweep;
+        const double a0 = std::min(from, deg), a1 = std::max(from, deg);
+        arc(c, ce, R * 0.86, -kSweep, kSweep, 3.0, CColor(0, 0, 0, 150));
+        arc(c, ce, R * 0.86, a0, a1, 7.0, col::alpha(st_.arc, 50));
+        arc(c, ce, R * 0.86, a0, a1, 3.0, st_.arc);
+    };
+    // Blender-rendered knob (tools/rack/render_parts.py): still body + a 128-frame pointer filmstrip from -135 to
+    // +135 degrees under the same studio light, 16 frames a row; the knob's radius is 0.4 of a frame. Drawn first so
+    // its soft contact shadow sits under the scale and the lit arc.
+    const bool amber = st_.arc.red > 200 && st_.arc.green < 200;
+    CBitmap* kb = ctx_.skinPart(amber ? "knob_amber_body" : "knob_cyan_body");
+    CBitmap* fs = ctx_.skinPart(amber ? "knob_amber_ptr" : "knob_cyan_ptr");
+    if (kb && fs) {
+        constexpr int kFrames = 128, kCols = 16;
+        const double fw = fs->getWidth() / kCols;
+        const int i = std::clamp(static_cast<int>(std::lround(v * (kFrames - 1))), 0, kFrames - 1);
+        const CRect src((i % kCols) * fw, (i / kCols) * fw, (i % kCols + 1) * fw, (i / kCols + 1) * fw);
+        const double s = R * 0.80 / 0.4;
+        const CRect dst(ce.x - s / 2, ce.y - s / 2, ce.x + s / 2, ce.y + s / 2);
+        skin::draw(c, kb, dst);           // the still body (a solid of revolution: turning it changes nothing)
+        skin::drawPart(c, fs, src, dst);  // the pointer, rendered at this angle
+        scale();
+        setDirty(false);
+        return;
+    }
+    scale();
     // body
     if (body_) {
         const double s = R * 1.62;
@@ -374,6 +395,15 @@ void PowerButton::draw(CDrawContext* c) {
     const CPoint ce = r.getCenter();
     const double R = r.getWidth() / 2.0;
     c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    {
+        const bool amber = lit_.red > 200 && lit_.green < 200;
+        if (CBitmap* b = ctx_.skinPart(on ? (amber ? "power3d_amber" : "power3d_cyan") : "power3d_off")) {
+            const double s = R * 1.25 / 0.56; // rendered: chrome ring radius 0.56 of a 1.25 wide frame
+            skin::draw(c, b, CRect(ce.x - s / 2, ce.y - s / 2, ce.x + s / 2, ce.y + s / 2));
+            setDirty(false);
+            return;
+        }
+    }
     if (on)
         for (int i = 3; i >= 1; --i) {
             c->setFillColor(col::alpha(lit_, 18 * i));
@@ -434,6 +464,23 @@ void Button::draw(CDrawContext* c) {
     shown_ = (on ? 1 : 0) + (pressed_ ? 2 : 0);
     CRect r = getViewSize();
     c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    {
+        const bool amber = litCol_.red > 200 && litCol_.green < 200;
+        if (CBitmap* b = ctx_.skinPart(on ? (amber ? "btn3d_amber" : "btn3d_cyan") : "btn3d_off")) {
+            // nine-slice of the rendered button (bezel 1.1 of a 1.25 wide frame: ~6 % shadow margin each side);
+            // the chamfered chrome corners keep their shape, the face stretches
+            const double W = b->getWidth(), margin = W * 0.06, inset = W * 0.24;
+            const double k = std::min(std::min(r.getHeight(), r.getWidth()) * 0.30, 11.0) / (inset - margin);
+            CRect d = r;
+            d.extend(margin * k, margin * k);
+            if (pressed_) d.offset(0, 1);
+            skin::drawNine(c, b, d, inset, k);
+            if (on) plainText(c, d, text_, size_, CColor(8, 10, 14, 255), kCenterText, true);
+            else plainText(c, d, text_, size_, CColor(206, 212, 222, 255), kCenterText, true);
+            setDirty(false);
+            return;
+        }
+    }
     if (on) { // outer glow
         for (int i = 3; i >= 1; --i) {
             CRect g = r;
@@ -599,15 +646,23 @@ void NeedleMeter::draw(CDrawContext* c) {
     drawn_ = shown_;
     const CRect r = getViewSize();
     c->setDrawMode(kAntiAliasing | kNonIntegralMode);
-    // bezel + warm-lit face
-    if (auto path = owned(c->createRoundRectGraphicsPath(r, 8.0))) {
-        auto g = owned(CGradient::create(0.0, 1.0, CColor(40, 44, 52, 255), CColor(16, 18, 22, 255)));
-        c->fillLinearGradient(path, *g, r.getTopLeft(), r.getBottomLeft());
-    }
-    const CRect face = CRect(r).inset(8, 8);
-    if (auto path = owned(c->createRoundRectGraphicsPath(face, 5.0))) {
-        auto g = owned(CGradient::create(0.0, 1.0, CColor(252, 226, 170, 255), CColor(214, 170, 98, 255)));
-        c->fillLinearGradient(path, *g, face.getTopLeft(), face.getBottomLeft());
+    CRect face = CRect(r).inset(8, 8);
+    // the library meter (chrome bezel, lit face) when shipped: the face is clean, the true scale is drawn on it below
+    if (CBitmap* b = ctx_.skinPart("vu3d")) {
+        // rendered housing 370 x 222 units, face 28,50 - 342,190 (tools/rack/render_parts.py vu())
+        const double fx0 = 28.0 / 370.0, fx1 = 342.0 / 370.0, fy0 = 50.0 / 222.0, fy1 = 190.0 / 222.0;
+        skin::draw(c, b, r);
+        face = CRect(r.left + fx0 * r.getWidth(), r.top + fy0 * r.getHeight(), r.left + fx1 * r.getWidth(), r.top + fy1 * r.getHeight());
+    } else {
+        // bezel + warm-lit face
+        if (auto path = owned(c->createRoundRectGraphicsPath(r, 8.0))) {
+            auto g = owned(CGradient::create(0.0, 1.0, CColor(40, 44, 52, 255), CColor(16, 18, 22, 255)));
+            c->fillLinearGradient(path, *g, r.getTopLeft(), r.getBottomLeft());
+        }
+        if (auto path = owned(c->createRoundRectGraphicsPath(face, 5.0))) {
+            auto g = owned(CGradient::create(0.0, 1.0, CColor(252, 226, 170, 255), CColor(214, 170, 98, 255)));
+            c->fillLinearGradient(path, *g, face.getTopLeft(), face.getBottomLeft());
+        }
     }
     const CPoint pivot(face.getCenter().x, face.bottom + face.getHeight() * 0.32);
     const double R = face.getHeight() * 0.98;
@@ -630,6 +685,7 @@ void NeedleMeter::draw(CDrawContext* c) {
     const double fRed = st_.reduction ? 0.0 : frac(st_.redFrom);
     arcPts(0.0, st_.reduction ? 1.0 : fRed, R * 0.78, 1.6, CColor(30, 26, 20, 255));
     if (!st_.reduction) arcPts(fRed, 1.0, R * 0.79, 4.0, CColor(200, 30, 20, 255));
+    CPoint lastLabel(-1e9, -1e9);
     for (double m : st_.marks) {
         const double f = frac(m);
         const bool red = !st_.reduction && m > st_.redFrom;
@@ -639,6 +695,10 @@ void NeedleMeter::draw(CDrawContext* c) {
         char b[16];
         std::snprintf(b, sizeof b, m > 0 && !st_.reduction ? "+%g" : "%g", st_.reduction && m != 0.0 ? -m : m);
         const CPoint t = polar(pivot, R * 0.95, ang(f));
+        // crowded low end of a VU scale: keep the tick, skip a number that would print over the one before it
+        const double minGap = std::clamp(face.getHeight() * 0.11, 10.0, 15.0) * 1.9;
+        if (std::hypot(t.x - lastLabel.x, t.y - lastLabel.y) < minGap && m != st_.marks.back()) continue;
+        lastLabel = t;
         plainText(c, CRect(t.x - 22, t.y - 9, t.x + 22, t.y + 9), b, std::clamp(face.getHeight() * 0.11, 10.0, 15.0),
                   red ? CColor(190, 30, 20, 255) : CColor(30, 26, 20, 255), kCenterText, true);
     }
@@ -660,6 +720,71 @@ void NeedleMeter::draw(CDrawContext* c) {
     setDirty(false);
 }
 
+// ------------------------------------------------------------------------------------------------ skin
+CBitmap* UiContext::skinPart(const std::string& name) {
+    auto it = skins_.find(name);
+    if (it == skins_.end()) {
+        auto bmp = makeOwned<CBitmap>(CResourceDescription((name + ".png").c_str()));
+        it = skins_.emplace(name, skin::ok(bmp) ? bmp : SharedPointer<CBitmap>()).first;
+    }
+    return it->second.get();
+}
+
+namespace skin {
+void drawPart(CDrawContext* c, CBitmap* b, const CRect& src, const CRect& dst, float alpha) {
+    if (!ok(b) || src.getWidth() <= 0 || src.getHeight() <= 0 || dst.getWidth() <= 0 || dst.getHeight() <= 0) return;
+    const double kx = dst.getWidth() / src.getWidth(), ky = dst.getHeight() / src.getHeight();
+    c->setBitmapInterpolationQuality(BitmapInterpolationQuality::kHigh);
+    CDrawContext::Transform t(*c, CGraphicsTransform().scale(kx, ky).translate(dst.left - src.left * kx, dst.top - src.top * ky));
+    b->draw(c, src, src.getTopLeft(), alpha);
+}
+void draw(CDrawContext* c, CBitmap* b, const CRect& dst, float alpha) {
+    if (!ok(b)) return;
+    drawPart(c, b, CRect(0, 0, b->getWidth(), b->getHeight()), dst, alpha);
+}
+void drawNine(CDrawContext* c, CBitmap* b, const CRect& dst, double inset, double cornerScale, float alpha) {
+    if (!ok(b)) return;
+    const double W = b->getWidth(), H = b->getHeight(), i = inset;
+    const double d = std::min({i * cornerScale, dst.getWidth() / 2.0, dst.getHeight() / 2.0});
+    const double xs[4] = {0, i, W - i, W}, ys[4] = {0, i, H - i, H};
+    const double xd[4] = {dst.left, dst.left + d, dst.right - d, dst.right}, yd[4] = {dst.top, dst.top + d, dst.bottom - d, dst.bottom};
+    for (int r = 0; r < 3; ++r)
+        for (int q = 0; q < 3; ++q)
+            drawPart(c, b, CRect(xs[q], ys[r], xs[q + 1], ys[r + 1]), CRect(xd[q], yd[r], xd[q + 1], yd[r + 1]), alpha);
+}
+void drawRotated(CDrawContext* c, CBitmap* b, const CRect& dst, double deg) {
+    if (!ok(b)) return;
+    const double W = b->getWidth(), H = b->getHeight();
+    const double kx = dst.getWidth() / W, ky = dst.getHeight() / H;
+    c->setBitmapInterpolationQuality(BitmapInterpolationQuality::kHigh);
+    CGraphicsTransform t;
+    t.translate(-W / 2.0, -H / 2.0).scale(kx, ky).rotate(deg).translate(dst.getCenter().x, dst.getCenter().y);
+    CDrawContext::Transform tr(*c, t);
+    b->draw(c, CRect(0, 0, W, H));
+}
+void led(CDrawContext* c, UiContext& u, const CRect& r, const CColor& on, bool lit) {
+    // pick the rendered lens by hue: red / amber / green / cyan
+    const char* name = on.red > 200 && on.green < 90 ? "red" : on.red > 200 ? "amber" : on.green > 200 && on.blue < 160 ? "green" : "cyan";
+    if (CBitmap* b = u.skinPart(std::string("led3d_") + name + (lit ? "" : "_off"))) {
+        const CPoint ce = r.getCenter();
+        const double s = std::min(r.getWidth(), r.getHeight()) / 2.0 * 1.3 / 0.55; // bezel radius 0.55 of a 1.3 frame
+        draw(c, b, CRect(ce.x - s / 2, ce.y - s / 2, ce.x + s / 2, ce.y + s / 2));
+        return;
+    }
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    if (lit)
+        for (int i = 3; i >= 1; --i) {
+            c->setFillColor(col::alpha(on, 40 * (4 - i)));
+            c->drawEllipse(CRect(r).extend(i * 1.5, i * 1.5), kDrawFilled);
+        }
+    c->setFillColor(lit ? on : CColor(40, 44, 50, 255));
+    c->drawEllipse(r, kDrawFilled);
+    c->setFrameColor(CColor(0, 0, 0, 200));
+    c->setLineWidth(1.2);
+    c->drawEllipse(r, kDrawStroked);
+}
+} // namespace skin
+
 // ------------------------------------------------------------------------------------------------ Fader
 Fader::Fader(const CRect& r, UiContext& ctx, int param, FaderStyle st) : RackView(r, ctx), p_(param), st_(st) {
     setMouseEnabled(param >= 0);
@@ -672,11 +797,33 @@ double Fader::frac() const {
 
 bool Fader::tick() { return std::fabs(frac() - shown_) > 0.0015; }
 
+// Art geometry of the library faders (tools/rack/cut_library.py, ui_meta.json): track 149x557 (vertical) / 704x106
+// (horizontal); cap centre rests 76.5 px from the bottom (vertical) / 85 px from the left (horizontal) and tops out
+// 92 px from the top / 74 px from the right. Ends of 100 px keep their scale, the middle of the track stretches.
+namespace {
+constexpr double kVThick = 149.0, kVMin = 76.5, kVMax = 92.0, kVCapW = 112.0;
+constexpr double kHThick = 106.0, kHMin = 85.0, kHMax = 74.0, kHCapW = 96.0;
+constexpr double kEnd = 100.0;
+} // namespace
+
+void Fader::travel(const CRect& r, bool horizontal, double& at0, double& at1) {
+    if (horizontal) {
+        const double k = r.getHeight() / kHThick;
+        at0 = r.left + kHMin * k;
+        at1 = r.right - kHMax * k;
+    } else {
+        const double k = r.getWidth() / kVThick;
+        at0 = r.bottom - kVMin * k;
+        at1 = r.top + kVMax * k;
+    }
+}
+
 double Fader::fracAt(const CPoint& p) const {
     const CRect r = getViewSize();
-    const double capH = st_.horizontal ? r.getHeight() * 0.9 : r.getWidth() * 0.9;
-    if (st_.horizontal) return std::clamp((p.x - r.left - capH * 0.3) / std::max(1.0, r.getWidth() - capH * 0.6), 0.0, 1.0);
-    return std::clamp((r.bottom - capH * 0.3 - p.y) / std::max(1.0, r.getHeight() - capH * 0.6), 0.0, 1.0);
+    double a0 = 0.0, a1 = 1.0;
+    travel(r, st_.horizontal, a0, a1);
+    const double v = st_.horizontal ? p.x : p.y;
+    return std::clamp((v - a0) / ((a1 - a0) == 0.0 ? 1.0 : (a1 - a0)), 0.0, 1.0);
 }
 
 void Fader::draw(CDrawContext* c) {
@@ -684,10 +831,53 @@ void Fader::draw(CDrawContext* c) {
     const CRect r = getViewSize();
     c->setDrawMode(kAntiAliasing | kNonIntegralMode);
     const bool h = st_.horizontal;
+    {
+        const bool amber = st_.glow.red > 200 && st_.glow.green < 200;
+        const std::string tail = std::string(h ? "h_" : "v_") + (amber ? "amber" : "cyan");
+        CBitmap* tb = ctx_.skinPart("track3d_" + tail);   // rendered at 2x the 1x geometry below
+        CBitmap* cb = ctx_.skinPart("fadercap_" + tail);  // cap body 0.9 of a 1.3 wide frame across the track
+        if (tb && cb) {
+            double a0 = 0.0, a1 = 0.0;
+            travel(r, h, a0, a1);
+            const double W = tb->getWidth(), H = tb->getHeight();
+            const double capImg = 1.3 / 0.9; // cap frame / cap body
+            // the lit channel from the zero point to the cap (how far the fader is pushed), over the art's dim slot
+            const auto litChannel = [&](double from, double to, double across, double wdt) {
+                const double lo = std::min(from, to), hi = std::max(from, to);
+                for (int i = 3; i >= 0; --i) {
+                    c->setFillColor(i ? col::alpha(st_.glow, 34) : st_.glow);
+                    const double ww = wdt * (1.0 + i * 0.9);
+                    c->drawRect(h ? CRect(lo, across - ww / 2, hi, across + ww / 2) : CRect(across - ww / 2, lo, across + ww / 2, hi), kDrawFilled);
+                }
+            };
+            if (h) { // three slices along x: ends keep their scale, the middle stretches
+                const double ax = H / kHThick, k = r.getHeight() / kHThick, e = std::min(kEnd * k, r.getWidth() / 2.0);
+                skin::drawPart(c, tb, CRect(0, 0, kEnd * ax, H), CRect(r.left, r.top, r.left + e, r.bottom));
+                skin::drawPart(c, tb, CRect(kEnd * ax, 0, W - kEnd * ax, H), CRect(r.left + e, r.top, r.right - e, r.bottom));
+                skin::drawPart(c, tb, CRect(W - kEnd * ax, 0, W, H), CRect(r.right - e, r.top, r.right, r.bottom));
+                const double x = a0 + (a1 - a0) * shown_, sz = kHCapW * k * capImg;
+                litChannel(a0 + (a1 - a0) * st_.zeroFrac, x, r.getCenter().y, std::max(1.5, 0.034 / 1.06 * r.getHeight()));
+                skin::draw(c, cb, CRect(x - sz / 2, r.getCenter().y - sz / 2, x + sz / 2, r.getCenter().y + sz / 2));
+            } else {
+                const double ax = W / kVThick, k = r.getWidth() / kVThick, e = std::min(kEnd * k, r.getHeight() / 2.0);
+                skin::drawPart(c, tb, CRect(0, 0, W, kEnd * ax), CRect(r.left, r.top, r.right, r.top + e));
+                skin::drawPart(c, tb, CRect(0, kEnd * ax, W, H - kEnd * ax), CRect(r.left, r.top + e, r.right, r.bottom - e));
+                skin::drawPart(c, tb, CRect(0, H - kEnd * ax, W, H), CRect(r.left, r.bottom - e, r.right, r.bottom));
+                const double y = a0 + (a1 - a0) * shown_, sz = kVCapW * k * capImg;
+                litChannel(a0 + (a1 - a0) * st_.zeroFrac, y, r.getCenter().x, std::max(1.5, 0.034 / 1.49 * r.getWidth()));
+                skin::draw(c, cb, CRect(r.getCenter().x - sz / 2, y - sz / 2, r.getCenter().x + sz / 2, y + sz / 2));
+            }
+            setDirty(false);
+            return;
+        }
+    }
     const double thick = h ? r.getHeight() : r.getWidth();
     const double capL = thick * 0.6, capW = thick * 0.95;
     const double len = (h ? r.getWidth() : r.getHeight()) - capL;
-    auto posAt = [&](double f) { return h ? r.left + capL / 2 + f * len : r.bottom - capL / 2 - f * len; };
+    double at0 = 0.0, at1 = 0.0;
+    travel(r, h, at0, at1);
+    (void)len;
+    auto posAt = [&](double f) { return at0 + (at1 - at0) * f; };
     // recessed track
     const double tw = std::max(6.0, thick * 0.22);
     CRect track = h ? CRect(r.left + capL / 2, r.getCenter().y - tw / 2, r.right - capL / 2, r.getCenter().y + tw / 2)
@@ -848,27 +1038,32 @@ void PresetList::onMouseWheelEvent(MouseWheelEvent& e) {
 }
 
 // ------------------------------------------------------------------------------------------------ Plate
-Plate::Plate(double height, CBitmap* frame) : CViewContainer(CRect(0, 0, kFrameW, height)), frame_(frame) {}
+Plate::Plate(double height, CBitmap* frame, CBitmap* glass)
+    : CViewContainer(CRect(0, 0, kFrameW, height)), frame_(frame), glass_(glass) {}
 
 void Plate::drawBackgroundRect(CDrawContext* c, const CRect& upd) {
     const CRect r = getViewSize();
     c->setFillColor(col::obsidian);
     c->drawRect(r, kDrawFilled);
-    if (!frame_) return;
-    // the template is 939 tall; rows 500..640 are plain side light-bar and plate: they stretch to make taller frames
     const double H = r.getHeight();
-    const double s0 = 500.0, s1 = 640.0;
     const double extra = std::max(0.0, H - kFrameH);
-    frame_->draw(c, CRect(0, 0, kFrameW, s0), CPoint(0, 0));
-    frame_->draw(c, CRect(0, s1 + extra, kFrameW, H), CPoint(0, s1));
-    {
-        const double k = (s1 - s0 + extra) / (s1 - s0);
-        CGraphicsTransform t = CGraphicsTransform().translate(0, -s0).scale(1.0, k).translate(0, s0);
-        CDrawContext::Transform tr(*c, t);
-        c->setClipRect(CRect(0, s0, kFrameW, s1));
-        frame_->draw(c, CRect(0, s0, kFrameW, s1), CPoint(0, s0));
-        c->resetClipRect();
+    // smoked glass in the opening (template glass box 100,100 - 1578,834, taller plates grow it downward)
+    if (skin::ok(glass_)) {
+        const CRect open(100, 100, 1578, 834 + extra);
+        const double gw = glass_->getWidth(), gh = glass_->getHeight();
+        const double k = std::max(open.getWidth() / gw, open.getHeight() / gh);   // cover
+        const double sw = open.getWidth() / k, sh = open.getHeight() / k;
+        const CRect src((gw - sw) / 2, (gh - sh) / 2, (gw + sw) / 2, (gh + sh) / 2);
+        skin::drawPart(c, glass_, src, open);
     }
+    if (!skin::ok(frame_)) return;
+    // the template is 939 tall; rows 500..640 are plain side light-bar and plate: they stretch to make taller frames.
+    // The frame art can be any resolution (2x for 4K screens): source rows are scaled by its width.
+    const double sx = frame_->getWidth() / kFrameW, bh = frame_->getHeight();
+    const double s0 = 500.0, s1 = 640.0;
+    skin::drawPart(c, frame_, CRect(0, 0, frame_->getWidth(), s0 * sx), CRect(0, 0, kFrameW, s0));
+    skin::drawPart(c, frame_, CRect(0, s0 * sx, frame_->getWidth(), s1 * sx), CRect(0, s0, kFrameW, s1 + extra));
+    skin::drawPart(c, frame_, CRect(0, s1 * sx, frame_->getWidth(), bh), CRect(0, s1 + extra, kFrameW, H));
     (void)upd;
 }
 
@@ -884,7 +1079,7 @@ UiBuilder::UiBuilder(UiContext& c, CBitmap* frame, CBitmap* knob) : ctx(c), fram
 
 void UiBuilder::height(double h) {
     h_ = std::max(h, 800.0);
-    plate_ = new Plate(h_, frame_);
+    plate_ = new Plate(h_, frame_, ctx.skinPart("rack_glass"));
 }
 
 void UiBuilder::add(CView* v) {

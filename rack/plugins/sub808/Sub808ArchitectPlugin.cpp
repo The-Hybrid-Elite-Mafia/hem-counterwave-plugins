@@ -109,18 +109,8 @@ private:
 void lamp(UiBuilder& b, const CRect& r, const std::string& text, int slot) {
     b.live(r, [text, slot](CDrawContext* c, const CRect& q, UiContext& u) {
         const bool on = u.tele(slot) > 0.5f;
-        c->setDrawMode(kAntiAliasing | kNonIntegralMode);
         const CPoint ce(q.left + 12, q.getCenter().y);
-        if (on)
-            for (int i = 3; i >= 1; --i) {
-                c->setFillColor(col::alpha(col::cyan, 22 * i));
-                c->drawEllipse(CRect(ce.x - 7 - i * 2, ce.y - 7 - i * 2, ce.x + 7 + i * 2, ce.y + 7 + i * 2), kDrawFilled);
-            }
-        c->setFillColor(on ? col::cyan : CColor(30, 36, 44, 255));
-        c->drawEllipse(CRect(ce.x - 7, ce.y - 7, ce.x + 7, ce.y + 7), kDrawFilled);
-        c->setFrameColor(CColor(90, 98, 112, 255));
-        c->setLineWidth(1.2);
-        c->drawEllipse(CRect(ce.x - 7, ce.y - 7, ce.x + 7, ce.y + 7), kDrawStroked);
+        skin::led(c, u, CRect(ce.x - 9, ce.y - 9, ce.x + 9, ce.y + 9), col::cyan, on);
         plainText(c, CRect(q.left + 28, q.top, q.right, q.bottom), text, 14.0, on ? col::label : col::dim, kLeftText);
     }, [slot](UiContext& u) { return u.tele(slot) > 0.5f ? 1.0 : 0.0; });
 }

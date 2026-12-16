@@ -70,7 +70,7 @@ jobs:
             Copy-Item -Recurse $b.FullName "dist\$n"
             Copy-Item -Recurse "x86\$n\Contents\x86-win" "dist\$n\Contents\x86-win"
             $base = $n -replace '\.vst3$',''
-            foreach ($f in "Contents\x86_64-win\$base.vst3", "Contents\x86-win\$base.vst3", "Contents\Resources\rack_frame.png") {
+            foreach ($f in "Contents\x86_64-win\$base.vst3", "Contents\x86-win\$base.vst3", "Contents\Resources\rack_frame.png", "Contents\Resources\rack_glass.png", "Contents\Resources\knob_cyan_ptr.png", "Contents\Resources\vu3d.png") {
               if (-not (Test-Path "dist\$n\$f")) { throw "bundle layout wrong: dist\$n\$f missing" }
             }
           }

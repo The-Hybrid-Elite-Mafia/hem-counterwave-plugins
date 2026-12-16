@@ -44,7 +44,15 @@ function(hem_rack_plugin NAME DIR)
     set(res ${CMAKE_CURRENT_BINARY_DIR}/res_${DIR})
     configure_file(${RACK_DIR}/resources/rack_frame.png ${res}/rack_frame.png COPYONLY)
     configure_file(${RACK_DIR}/resources/rack_knob.png ${res}/rack_knob.png COPYONLY)
-    smtg_target_add_plugin_resources(${target} RESOURCES ${res}/rack_frame.png ${res}/rack_knob.png)
+    # rendered control parts (tools/rack/render_parts.py): knob filmstrips, fader tracks/caps, buttons, LEDs, meters
+    file(GLOB ui_parts CONFIGURE_DEPENDS ${RACK_DIR}/resources/ui/*.png)
+    set(ui_copies)
+    foreach(part ${ui_parts})
+      get_filename_component(pn ${part} NAME)
+      configure_file(${part} ${res}/${pn} COPYONLY)
+      list(APPEND ui_copies ${res}/${pn})
+    endforeach()
+    smtg_target_add_plugin_resources(${target} RESOURCES ${res}/rack_frame.png ${res}/rack_knob.png ${ui_copies})
     set(HEM_RACK_PLUGINS ${HEM_RACK_PLUGINS} ${target} CACHE INTERNAL "")
 
     # VST3-level test: processor/controller from this plugin's own factory code
