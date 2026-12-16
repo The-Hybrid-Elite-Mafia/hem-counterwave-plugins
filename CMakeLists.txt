@@ -215,6 +215,20 @@ target_include_directories(hum_core_tests PRIVATE tests)
 target_compile_options(hum_core_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME hum_core_tests COMMAND hum_core_tests)
 
+# ---------------------------------------------------------------- HEM mixing plugins (new engines, not CounterWave)
+add_library(hem_graphicforge_core STATIC plugins/graphicforge/source/GraphicForgeCore.cpp)
+target_include_directories(hem_graphicforge_core PUBLIC plugins/graphicforge/source)
+target_compile_options(hem_graphicforge_core PRIVATE ${HEM_WARNINGS})
+
+add_executable(graphicforge_core_tests
+  ${CW_DIR}/tests/TestMain.cpp
+  tests/AllocCounter.cpp
+  tests/test_graphicforge_core.cpp)
+target_link_libraries(graphicforge_core_tests PRIVATE hem_graphicforge_core)
+target_include_directories(graphicforge_core_tests PRIVATE tests ${CW_DIR})
+target_compile_options(graphicforge_core_tests PRIVATE ${HEM_WARNINGS})
+add_test(NAME graphicforge_core_tests COMMAND graphicforge_core_tests)
+
 # ---------------------------------------------------------------- VST3 plugins
 if(HEM_BUILD_PLUGINS)
   include(cmake/Vst3Sdk.cmake)
@@ -225,10 +239,11 @@ if(HEM_BUILD_PLUGINS)
   add_subdirectory(plugins/haze)
   add_subdirectory(plugins/declip)
   add_subdirectory(plugins/analysis)
+  add_subdirectory(plugins/graphicforge)
 endif()
 
 # ---------------------------------------------------------------- AVX2 for the DSP libraries only (see HEM_ARCH_FLAGS)
-foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core hem_declip_core hem_analysis_core)
+foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_resonance_core hem_haze_core hem_declip_core hem_analysis_core hem_graphicforge_core)
   if(TARGET ${t})
     target_compile_options(${t} PRIVATE ${HEM_ARCH_FLAGS})
   endif()

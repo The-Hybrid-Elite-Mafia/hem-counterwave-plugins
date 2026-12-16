@@ -20,6 +20,31 @@ Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved
 Every plugin loads dead flat: the default output is the input (delayed by the reported latency), bit for bit, and so
 are BYPASS and 0 % / MIX 0. Nothing allocates, locks or touches files on the audio thread.
 
+## HEM mixing plugins (new engines, same faceplate treatment)
+
+Built from Steve's four mockups: every painted control is cut out of the art and put back as a real, working
+control. These use brand-new engines (the CounterWave engines only clean and repair).
+
+| Plugin | Kind | Latency | Status |
+|--------|------|---------|--------|
+| **HEM GraphicForge** | Ten-band graphic EQ (31 Hz-16 kHz, +-12 dB), ANALOG saturation, polarity, output trim, peak meters | 0 | Built and verified |
+| HEM DepthMatrix | 4 delays + 4 reverbs with a routing matrix | - | Next |
+| HEM ConsoleCore | Console channel strip | - | Planned |
+| HEM ChannelMatrix | Modular channel strip | - | Planned |
+
+### HEM GraphicForge: how to use it
+
+- **Sliders** (31 Hz .. 16 kHz, -12 to +12 dB). The ten bells are solved together, so the sound really lands on the
+  number in each box (tested with sine tones: within 0.4 dB on musical curves, 0.24 dB for one slider on its own).
+  Double-click = 0 dB, wheel = 0.5 dB, Shift = fine. Matched filters keep the 16 kHz band's shape at 44.1 kHz.
+- **EQ IN / OUT**, **ANALOG** (warm saturation: about 1 % harmonics at -6 dBFS, quiet parts untouched, anti-aliased),
+  **POLARITY L / R**, **OUTPUT** (-18 to +18 dB), **MASTER BYPASS** (lit = processing). Switches crossfade over 10 ms.
+- **TRIM**: shows the highest output peak since RESET; click the number to set OUTPUT so that peak lands at -1 dBFS.
+- **OUTPUT PEAK**: live needles in dBFS; the red lamp lights over 0 dBFS (CLIP RESET).
+- **PRESET** arrows (13 factory presets: EQ Clean, 808 Weight, Banjo Sparkle, Fiddle Air, Hi-Hat Crisp ...), **SAVE**
+  (a new User preset file in `%APPDATA%\HEM\GraphicForge\Presets`), **A / B**, **UNDO / REDO** (64 steps), **FLAT**, **HELP**.
+- Default load is the input bit for bit; nothing allocates on the audio thread; about 0.6 % of one core at 48 kHz.
+
 ## HEM Analysis Meters: how to use it
 
 Put it last on the cleaned track. For the DNA verdict, the Correction Budget and the residual, send the **untouched

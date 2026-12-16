@@ -128,6 +128,77 @@ private:
     std::function<void(bool)> onPress_;
 };
 
+
+// Vertical fader (graphic EQ style): the cap sprite rides a slot printed on the plate; a glowing fill rises from the slot
+// bottom to the cap. The value -> row mapping follows the plate's printed scale through three rows (value 1, 0.5, 0).
+class VFader : public VSTGUI::CControl {
+public:
+    VFader(const VSTGUI::CRect& r, VSTGUI::IControlListener* l, int32_t tag, VSTGUI::CBitmap* cap, float defaultValue,
+           const VSTGUI::CColor& glow);
+    void setScale(double yTop, double yMid, double yBottom) { yTop_ = yTop; yMid_ = yMid; yBottom_ = yBottom; }
+    void setSlot(double centreX, double slotBottom, double slotWidth) { cx_ = centreX; slotBottom_ = slotBottom; slotW_ = slotWidth; }
+    void setCapOffsetY(double dy) { capDy_ = dy; } // sprite centre below the cap's face centre (drop shadow margin)
+    void setReadout(ReadoutFn fn) { readout_ = std::move(fn); }
+    double rowOf(float v) const;
+    float valueAtRow(double y) const;
+    void draw(VSTGUI::CDrawContext* ctx) override;
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& e) override;
+    void onMouseMoveEvent(VSTGUI::MouseMoveEvent& e) override;
+    void onMouseUpEvent(VSTGUI::MouseUpEvent& e) override;
+    void onMouseCancelEvent(VSTGUI::MouseCancelEvent& e) override;
+    void onMouseWheelEvent(VSTGUI::MouseWheelEvent& e) override;
+    CLASS_METHODS(VFader, CControl)
+private:
+    VSTGUI::SharedPointer<VSTGUI::CBitmap> cap_;
+    float default_;
+    VSTGUI::CColor glow_;
+    double yTop_ = 0.0, yMid_ = 0.0, yBottom_ = 0.0, cx_ = 0.0, slotBottom_ = 0.0, slotW_ = 14.0, capDy_ = 0.0;
+    bool dragging_ = false, fine_ = false;
+    double grab_ = 0.0, fineStartY_ = 0.0;
+    float fineStartV_ = 0.0f;
+    ReadoutFn readout_;
+};
+
+// Lit / unlit switch from a 2-frame sprite (0 = unlit, 1 = lit).
+//   Select: one of a pair sharing a parameter (IN / OUT): pressing sets the parameter to `target`; lit while it is there.
+//   Toggle: pressing flips the parameter; lit while it is on (or while it is off, with invertLamp).
+class SelectButton : public VSTGUI::CControl {
+public:
+    enum class Mode { Select, Toggle };
+    SelectButton(const VSTGUI::CRect& r, VSTGUI::IControlListener* l, int32_t tag, VSTGUI::CBitmap* frames2, Mode mode, float target = 1.0f,
+                 bool invertLamp = false);
+    bool lit() const;
+    void draw(VSTGUI::CDrawContext* ctx) override;
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& e) override;
+    CLASS_METHODS(SelectButton, CControl)
+private:
+    VSTGUI::SharedPointer<VSTGUI::CBitmap> bmp_;
+    Mode mode_;
+    float target_;
+    bool invert_;
+};
+
+// A button that is part of the plate art (SAVE, UNDO, arrows...): invisible until pressed or lit, then a cyan glow
+// outlines it. Calls onPress on mouse down.
+class HotSpot : public VSTGUI::CView {
+public:
+    explicit HotSpot(const VSTGUI::CRect& r, double radius = 4.0) : CView(r), radius_(radius) {}
+    void setOnPress(std::function<void()> fn) { onPress_ = std::move(fn); }
+    void setLit(bool lit) { if (lit != lit_) { lit_ = lit; invalid(); } }
+    void draw(VSTGUI::CDrawContext* ctx) override;
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& e) override;
+    void onMouseUpEvent(VSTGUI::MouseUpEvent& e) override;
+    void onMouseCancelEvent(VSTGUI::MouseCancelEvent& e) override;
+private:
+    double radius_;
+    bool lit_ = false, pressed_ = false;
+    std::function<void()> onPress_;
+};
+
+// Soft glow + core text (LED readout look). Draws `text` centred in r.
+void drawGlowText(VSTGUI::CDrawContext* ctx, const VSTGUI::CRect& r, const char* text, double size, const VSTGUI::CColor& col,
+                  VSTGUI::CHoriTxtAlign align = VSTGUI::kCenterText);
+
 // Segmented LED column (HEM cyan, amber near the top, red at the top), value 0..1.
 void drawLedColumn(VSTGUI::CDrawContext* ctx, const VSTGUI::CRect& r, double value, int segments, bool redIsHigh);
 
