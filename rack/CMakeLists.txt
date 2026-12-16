@@ -152,6 +152,22 @@ hem_rack_plugin(Reverb reverb
   CORE ${RACK_DIR}/plugins/reverb/ReverbParams.cpp ${RACK_DIR}/plugins/reverb/ReverbEngine.cpp
   TEST ${RACK_DIR}/tests/test_reverb.cpp)
 
+# ---- batch 3: the equalisers share plugins/eqshared (band design, dynamic bands, linear phase, the curve screen)
+hem_rack_plugin(Eq6Band eq6
+  CORE ${RACK_DIR}/plugins/eq6/Eq6BandParams.cpp ${RACK_DIR}/plugins/eq6/Eq6BandEngine.cpp
+  TEST ${RACK_DIR}/tests/test_eq6.cpp)
+target_include_directories(hem_rack_eq6_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+
+hem_rack_plugin(DynEq6 dyneq6
+  CORE ${RACK_DIR}/plugins/dyneq6/DynEq6Params.cpp ${RACK_DIR}/plugins/dyneq6/DynEq6Engine.cpp
+  TEST ${RACK_DIR}/tests/test_dyneq6.cpp)
+target_include_directories(hem_rack_dyneq6_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+
+hem_rack_plugin(DynEq8 dyneq8
+  CORE ${RACK_DIR}/plugins/dyneq8/DynEq8Params.cpp ${RACK_DIR}/plugins/dyneq8/DynEq8Engine.cpp
+  TEST ${RACK_DIR}/tests/test_dyneq8.cpp)
+target_include_directories(hem_rack_dyneq8_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)

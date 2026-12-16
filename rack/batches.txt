@@ -14,3 +14,6 @@
 2 HEM_AnalogTubeSaturator
 2 HEM_StereoDelay
 2 HEM_Reverb
+3 HEM_Eq6Band
+3 HEM_DynEq6
+3 HEM_DynEq8
