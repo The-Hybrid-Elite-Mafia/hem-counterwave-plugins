@@ -23,6 +23,8 @@ struct PluginInfo {
     std::vector<Param> params;         // index = parameter id (append only: saved projects store by index)
     std::vector<Preset> presets;
     bool sidechain = false;            // second stereo input bus "Side-chain"
+    bool midiIn = false;               // a MIDI input (event bus "MIDI In"): notes reach Engine::midiEvent()
+    bool midiOut = false;              // a MIDI output (event bus "MIDI Out"): notes from Engine::midiOutEvent()
     std::function<std::unique_ptr<Engine>()> makeEngine;
     void (*buildUi)(UiBuilder&) = nullptr;
     // the faceplate's HELP page: one line per entry ("" = blank line); also the source for the manual's quick guide

@@ -201,6 +201,10 @@ hem_rack_plugin(VcChannel vcchannel
   CORE ${RACK_DIR}/plugins/vcchannel/VcChannelParams.cpp ${RACK_DIR}/plugins/vcchannel/VcChannelEngine.cpp
   TEST ${RACK_DIR}/tests/test_vcchannel.cpp)
 target_include_directories(hem_rack_vcchannel_core PUBLIC ${RACK_DIR}/plugins/voiceshared ${RACK_DIR}/plugins/eqshared)
+hem_rack_plugin(VcResynth vcresynth
+  CORE ${RACK_DIR}/plugins/vcresynth/VcResynthParams.cpp ${RACK_DIR}/plugins/vcresynth/VcResynthEngine.cpp
+  TEST ${RACK_DIR}/tests/test_vcresynth.cpp)
+target_include_directories(hem_rack_vcresynth_core PUBLIC ${RACK_DIR}/plugins/voiceshared ${RACK_DIR}/plugins/eqshared ${RACK_DIR}/plugins/fxshared)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)

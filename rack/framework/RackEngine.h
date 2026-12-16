@@ -58,6 +58,11 @@ public:
     virtual bool outputParam(int& /*index*/, double& /*plain*/) { return false; }
     // audio thread, before process(), when the host reports its tempo (beats per minute)
     virtual void setHostTempo(double /*bpm*/) {}
+    // audio thread, before process(): a MIDI note for the coming block (PluginInfo::midiIn). offset = sample within
+    // the block, velocity 0..1, on = note-on (a note-on with velocity 0 arrives as a note-off)
+    virtual void midiEvent(int /*offset*/, int /*note*/, float /*velocity*/, bool /*on*/) {}
+    // audio thread, after process(): notes the engine wants to send (PluginInfo::midiOut), called until it returns false
+    virtual bool midiOutEvent(int& /*offset*/, int& /*note*/, float& /*velocity*/, bool& /*on*/) { return false; }
 };
 
 } // namespace hem::rack

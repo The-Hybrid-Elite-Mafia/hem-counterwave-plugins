@@ -25,3 +25,4 @@
 4 HEM_Sipa
 4 HEM_Vpra
 4 HEM_VcChannel
+4 HEM_VcResynth

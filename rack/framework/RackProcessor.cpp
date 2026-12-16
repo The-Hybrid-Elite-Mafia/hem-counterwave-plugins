@@ -4,6 +4,7 @@
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
+#include "pluginterfaces/vst/ivstevents.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
@@ -47,6 +48,8 @@ tresult PLUGIN_API RackProcessor::initialize(FUnknown* context) {
     addAudioInput(STR16("Input"), SpeakerArr::kStereo);
     addAudioOutput(STR16("Output"), SpeakerArr::kStereo);
     if (info_.sidechain) addAudioInput(STR16("Side-chain"), SpeakerArr::kStereo, BusTypes::kAux, 0);
+    if (info_.midiIn) addEventInput(STR16("MIDI In"), 16);
+    if (info_.midiOut) addEventOutput(STR16("MIDI Out"), 16);
     prepareEngine();
     return kResultOk;
 }
@@ -192,8 +195,45 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
             inP[1] = audIn_[ch > 1 ? 1 : 0].data();
         }
         float* wetP[2] = {wetBuf_[0].data(), wetBuf_[1].data()};
+        // MIDI notes that fall inside this slice, offsets made relative to it
+        if (info_.midiIn && data.inputEvents) {
+            const int32 ne = data.inputEvents->getEventCount();
+            for (int32 k = 0; k < ne; ++k) {
+                Event e{};
+                if (data.inputEvents->getEvent(k, e) != kResultOk || e.sampleOffset < done || e.sampleOffset >= done + n) continue;
+                if (e.type == Event::kNoteOnEvent)
+                    engine_->midiEvent(e.sampleOffset - done, e.noteOn.pitch, e.noteOn.velocity, e.noteOn.velocity > 0.0f);
+                else if (e.type == Event::kNoteOffEvent)
+                    engine_->midiEvent(e.sampleOffset - done, e.noteOff.pitch, 0.0f, false);
+            }
+        }
         // the engine writes to its own buffer, so the input is still intact for the dry (bypass) path
         engine_->process(inP, wetP, ch, n, side, sideCh);
+        if (info_.midiOut) {
+            int mo = 0, mn = 0;
+            float mv = 0.0f;
+            bool mon = false;
+            while (engine_->midiOutEvent(mo, mn, mv, mon)) {
+                if (!data.outputEvents) continue;
+                Event e{};
+                e.busIndex = 0;
+                e.sampleOffset = done + std::clamp(mo, 0, n - 1);
+                if (mon) {
+                    e.type = Event::kNoteOnEvent;
+                    e.noteOn.channel = 0;
+                    e.noteOn.pitch = static_cast<int16>(mn);
+                    e.noteOn.velocity = mv;
+                    e.noteOn.noteId = -1;
+                } else {
+                    e.type = Event::kNoteOffEvent;
+                    e.noteOff.channel = 0;
+                    e.noteOff.pitch = static_cast<int16>(mn);
+                    e.noteOff.velocity = 0.0f;
+                    e.noteOff.noteId = -1;
+                }
+                data.outputEvents->addEvent(e);
+            }
+        }
         {
             int oi = -1;
             double ov = 0.0;
