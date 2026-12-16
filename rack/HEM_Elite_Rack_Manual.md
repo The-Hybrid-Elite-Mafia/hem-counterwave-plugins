@@ -5,12 +5,14 @@ really works. This one manual covers all of them.
 
 **Batch 1:** Parametric EQ, Master Limiter, Sub-Bass & 808 Architect, Transient Shaper, MixBond, Tape Saturator,
 LevelPilot.
-**Batch 2 (new in 0.3.0):** Compressor, VCA Compressor, Optical Compressor, Tube Compressor, Analog Tube Saturator,
-Stereo Delay, Reverb. More plates follow in later batches, and each gets its chapter here.
+**Batch 2 (0.3.0):** Compressor, VCA Compressor, Optical Compressor, Tube Compressor, Analog Tube Saturator,
+Stereo Delay, Reverb.
+**Batch 3 (new in 0.4.0):** EQ 6-Band, Dynamic EQ 6-Band, Dynamic EQ 8, Tube Preamp, Vocal Doubler, ThroatShift,
+Lead Suite. More plates follow in later batches, and each gets its chapter here.
 
-**New in version 0.3.0:** the seven batch-2 plugins, and lit buttons now show white lettering that always fits
-inside the button. Each batch now comes in its own zip (`HEM_Elite_Rack_Batch1_win.zip`,
-`HEM_Elite_Rack_Batch2_win.zip`) so the downloads stay small; install both.
+**New in version 0.4.0:** the seven batch-3 plugins (chapters 15-21). Each batch comes in its own zip
+(`HEM_Elite_Rack_Batch1_win.zip`, `..._Batch2_win.zip`, `..._Batch3_win.zip`) so the downloads stay small; install
+all of them.
 
 **Since version 0.2.0:** every plate uses photoreal 3D controls (knobs, faders, buttons, lights and VU meters
 rendered in Blender), a double-resolution frame that stays sharp on 4K and 200 % screens, and smoky glass with the
@@ -370,10 +372,127 @@ Spring**. **MIX starts at DRY**: turn it up (10-25 % is typical on an insert).
 
 ---
 
+### 15. EQ 6-Band
+**For:** everyday tone shaping with six bands plus low and high cut filters.
+**Where:** any track, bus or the master (LINEAR mode for mastering).
+**Quick start:** pick a preset (**Clean Lead Vocal**, **808 Weight**, **Banjo Sparkle**, **Hi-Hat Air**...), then
+drag the dots on the screen until it sounds right.
+
+| Control | What it does |
+|---|---|
+| **EQ** (power) | The whole EQ on / off. |
+| **BAND 1-6**: TYPE, FREQ, GAIN, Q | TYPE = BELL, LOW SHELF, HIGH SHELF or NOTCH. FREQ = where, GAIN = boost / cut (starts at 0 = nothing), Q = how wide (low = wide and gentle). |
+| **HPF / LPF**: ON, FREQ, SLOPE | Cut the lows (HPF 20-1000 Hz) or the highs (LPF 1-20 kHz), 6 to 24 dB per octave. Both start OFF. |
+| **MODE** | PARAMETRIC = exact. GRAPHIC = wide for small moves, narrower for big ones. DYNAMIC = each band only acts while its range is loud. LINEAR = no phase shift (about 50 ms delay your DAW makes up). |
+| **SHELF SLOPE** 6-24 dB | How steep the two shelves are. |
+| **A / B, COPY / PASTE, RESET** | Compare two settings; copy this EQ into another copy of the plugin; everything back to the start. |
+| Screen | Drag a dot = FREQ + GAIN, mouse wheel = Q, double-click = GAIN 0. The blue fill is the live sound. |
+
+### 16. Dynamic EQ 6-Band
+**For:** cuts that only happen when a problem shows up: a harsh vocal note, a boomy 808 hit, a squealing fiddle.
+Quiet parts stay untouched.
+**Quick start:** **Vocal Harshness Tamer**, **808 Boom Leveler**, **Fiddle Squeal Guard**. Then lower THRESHOLD until
+the orange line on the screen dips on the problem notes.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** -60..0 dB | How loud a band's range must get before it acts. Starts at 0 = never. |
+| **RATIO** 1-8:1, **ATTACK**, **RELEASE** | How hard, how fast it grabs, how fast it lets go. These work on every band. |
+| **BAND 1-6**: power, FREQ, GAIN, Q | Where each band listens and acts. GAIN = a normal fixed boost / cut underneath (starts at 0). |
+| **S** (solo) | Hear only that band's range: sweep FREQ to find the problem spot. |
+| **UP** | Upward: the band lifts (max 6 dB) while its range is loud instead of cutting. |
+| **DYN / EQ / BYPASS** | Dynamics on / off; the fixed GAIN knobs on / off; hear the dry sound. |
+| **MODE** | BELL (all bells), SHELF (band 1 low shelf, band 6 high shelf), NOTCH (narrow surgical bells). |
+| **INPUT / OUTPUT** with VU | Level in and out (0 VU = -18 dBFS). |
+
+### 17. Dynamic EQ 8
+**For:** the bigger dynamic EQ: eight bands, each with its own threshold and ratio, and an external key.
+**Quick start:** **Lead Vocal Control**, **808 + Kick Balance**, **Key Ducked Vocal Pocket** (puts the vocal on the
+side-chain so the music makes room only while you sing).
+
+| Control | What it does |
+|---|---|
+| **B1-B8**: power, FREQ, GAIN, Q, THRESH, RATIO 1-20:1 | Each band only works while its range is louder than its THRESH (starts at 0 = never). |
+| **MODE** | DOWNWARD = cut while too loud. UPWARD = lift (max 6 dB). |
+| **DETECT** | PEAK (fast, follows hits), RMS (smooth), EXT KEY (listens to the side-chain; the dot lights when a key is there). |
+| **ATTACK / RELEASE / KNEE** | Speed of grab and let-go; KNEE 0 = hard, up to 12 dB = gentle start. |
+| **INPUT / OUTPUT** faders | Level in and out (-24..+12), with peak meters and held peak numbers. |
+| **ACTIVE / BYPASS** | ACTIVE off = only the fixed GAIN knobs (plain EQ). BYPASS = dry sound. |
+| **UNDO / REDO / SIZE / HELP** | Top bar: step back / forward, window size, the help page. |
+
+### 18. Tube Preamp
+**For:** a vacuum tube gain stage with a tone stack: warmth on vocals, weight on 808s, bite on banjo.
+**Quick start:** **Warm Vocal Pre**, **808 Tube Weight**, **Banjo Bite**, **Mix Bus Warmth**. Aim the VU DRIVE
+needle around 0.
+
+| Control | What it does |
+|---|---|
+| **GAIN** -20..+40 dB | How hard the signal goes in. **OUTPUT** -12..+24 brings the level back. |
+| **DRIVE** 0-10 | How hard the tube works: 0 = clean wire, up = warmth, then grit. It adds tone, not volume. |
+| **TUBE STAGE** | 12AX7 (classic warm), 12AU7 (rounder, more headroom), 6L6 (power tube, fuller). |
+| **CHARACTER** | CLEAN, WARM (softer top) or VINTAGE (low bump and rolled top, like an old transformer). |
+| **BASS / MID / TREBLE** + their frequency knobs | Boost or cut (start at 0); the small knob picks where. |
+| **PRESENCE** 0-10 | A lift around 4.5 kHz for bite and clarity. |
+| **HPF / LPF** | Trim the lows and highs (both OFF at the end of their range). |
+| Meters | IN / OUT and VU DRIVE; the tubes glow with the drive. About 1 ms of delay (oversampling). |
+
+### 19. Vocal Doubler
+**For:** turning one vocal take into a double-tracked one.
+**Quick start:** **MIX starts at 0** (just your lead). Turn MIX up to bring the two doubles in, then try MODE WIDE.
+
+| Control | What it does |
+|---|---|
+| **MIX** | How loud the doubles are under the lead. |
+| **VOICE 1 / VOICE 2** ±12 dB + SOLO / MUTE | Each double's level; hear one alone; silence one. |
+| **PAN 1 / PAN 2, OFFSET** 0-50 ms | Where each double sits; how late the doubles come in. |
+| **WIDTH** 0-200 %, **SPREAD**, **PHASE** | How wide; extra leak to the other side; flip the doubles if it sounds thin. |
+| **MODE** | NATURAL (like singing it twice), WIDE (hard left / right), OCTAVE (one down, one up), HARMONY (third and fifth up). |
+| **RATE / DEPTH / DETUNE** | A slow timing drift, and how out of tune the doubles sing (cents). |
+| **FORMANT SHIFT / BLEND** | The doubles' throat (- deeper, + smaller) without changing the notes; how much of it they use. |
+| Meters | VU in / out; the screen shows the lead (cyan) and the doubles (amber). About 32 ms delay, made up by your DAW. |
+
+### 20. ThroatShift
+**For:** moving the notes and the "throat" (formants) of a voice separately, plus robot flattening and moving
+effects from four modulators.
+**Quick start:** **Deep Throat Lead** (bigger voice, same notes), **Pitch Up, Same Voice**, **Robot Flatten**,
+**Gentle Tune To A**, **Vibrato**, **Talking Envelope**. Everything starts at 0, so nothing changes until you turn
+something.
+
+| Control | What it does |
+|---|---|
+| **PITCH** ±12 st, **FINE** | Moves the notes; the voice keeps its own throat. FINE = the knob covers ±1 semitone. |
+| **FORMANT** ±12 | Throat size: - = deeper / bigger, + = smaller. The notes stay. |
+| **LINK OFFSET** ±12 | Moves notes and throat together (chipmunk / giant). |
+| **FLATTEN**, **NOTE**, **RANGE** | Pulls each sung note to NOTE (NEAREST = closest semitone, or one key note). RANGE 100 % = dead flat robot, 30-60 % = a gentle tune-up. |
+| **M1 / M2 / AM / PT** depth knobs (under PITCH and FORMANT) | How much each modulator moves pitch or formant: 100 % = ±12 semitones. |
+| **M1 / M2** | LFO (smooth) or SEQ (steps; M2 has STEPS 1-32). RATE (or SYNC to the song: 4 bars .. 1/32), PHASE, WARP (bends the timing), SMOOTH (glide), LEVEL, SHAPE. |
+| **DRAW / ERASE / BROWSE / SAVE / DELETE** | DRAW, then drag on the screen to paint your own shape; ERASE flattens it; BROWSE steps through the shapes; SAVE copies the shape you see into your drawing; DELETE clears it back to SINE. |
+| **AM** | Follows how loud the voice is (ATTACK / RELEASE / LEVEL). |
+| **PT** | Follows the sung note around middle C (SMOOTH / OFFSET / LEVEL). |
+| **LIVE INPUT** (AM, PT) | Off = they follow the side-chain input instead (another track sent into this plugin). |
+| **ROUTING**: source, target, DEPTH, ASSIGN / CLEAR | A quick way to set any depth knob. EXPAND = big shape screens (COLLAPSE closes them). |
+| **MIX, BYPASS** | How much of the changed voice you hear; the original voice. About 32 ms delay, made up by your DAW. |
+
+### 21. Lead Suite
+**For:** a whole lead-vocal chain in one plugin: gate, compressor, EQ, de-esser, saturation, in that order.
+**Quick start:** **Rap Lead Upfront**, **Country Lead Warm**, **Clean Dry Close-Mic**. Then lower the COMPRESSOR
+THRESHOLD until the GR needle moves 3-6 dB on loud words and set OUTPUT so the level matches BYPASS.
+
+| Control | What it does |
+|---|---|
+| **INPUT / OUTPUT** faders ±24 dB | Level in and out. OUTPUT is also the makeup after compression. |
+| **GATE**: THRESHOLD, ATTACK, HOLD, RELEASE | THRESHOLD all the way down = off. Turn up until breaths and room noise between lines go quiet. The lamp shows OPEN / CLOSED. |
+| **COMPRESSOR**: THRESHOLD, RATIO 1.1-12, ATTACK, RELEASE, KNEE | THRESHOLD starts at 0 = nothing squeezed. 2-4:1 is normal on vocals. KNEE SOFT = smooth, HARD = firm. |
+| **EQ**: LF, LMF, MF, HMF, HF (ON, FREQ, GAIN ±15, Q / SLOPE) | LF and HF are shelves, the middle three are bells. Drag the dots on the screen too. |
+| **DE-ESSER**: FREQ 6-12 kHz, AMOUNT | Tames the "s" sounds; AMOUNT 0 = off. The REDUCTION meter shows how much it is taking. |
+| **SATURATION**: DRIVE, TAPE / TUBE / ANALOG / SOLID | DRIVE 0 = clean. TAPE (soft, smooth top), TUBE (warm), ANALOG (gentle), SOLID (edgy). The level stays about the same as you drive. |
+| **BYPASS**, **A / B** (bottom bar) | Hear the untouched vocal; compare two settings. About 0.7 ms delay. |
+
 ## Part 4. A good order on a vocal and on a mix
 
 **Vocal:** LevelPilot -> Parametric EQ -> Compressor or Optical Compressor -> Tube Compressor or Tape Saturator
-(light) -> sends to Stereo Delay and Reverb (or put them last on the track with a low MIX).
+(light) -> sends to Stereo Delay and Reverb (or put them last on the track with a low MIX). Or the one-plugin way:
+Lead Suite, then Dynamic EQ 6-Band for the odd harsh note, Vocal Doubler for a double.
 **808:** Sub-Bass & 808 Architect (kick on the side-chain) -> Analog Tube Saturator (**808 Harmonics**) ->
 Parametric EQ if needed.
 **Banjo / slide / fiddle / harmonica:** Transient Shaper or VCA Compressor -> Analog Tube Saturator (light) ->
