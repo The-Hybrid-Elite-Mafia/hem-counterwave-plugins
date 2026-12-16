@@ -28,3 +28,4 @@
 4 HEM_VcResynth
 4 HEM_AirEmber
 4 HEM_BandCouncil
+5 HEM_BassBeacon

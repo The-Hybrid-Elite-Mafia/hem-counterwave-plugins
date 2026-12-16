@@ -21,6 +21,7 @@ struct Param {
     int decimals = 1;
     bool hidden = false;            // not shown to the host (internal), still saved
     bool display = false;           // display-only setting (meter view...): presets leave it alone
+    std::string offText;            // if set, a Lin / Log value at (or under) min is shown as this ("OFF")
 
     int steps() const {
         if (kind == Kind::Toggle) return 1;
@@ -57,6 +58,7 @@ struct Param {
         case Kind::Toggle: return plain >= 0.5 ? "ON" : "OFF";
         default: break;
         }
+        if (!offText.empty() && plain <= min + 1e-9 * std::max(1.0, std::fabs(min))) return offText;
         if (unit == "Hz") {
             if (plain >= 1000.0) std::snprintf(b, sizeof b, plain >= 10000.0 ? "%.1f kHz" : "%.2f kHz", plain / 1000.0);
             else std::snprintf(b, sizeof b, plain >= 100.0 ? "%.0f Hz" : "%.1f Hz", plain);
@@ -82,6 +84,7 @@ struct Param {
             if (s == "ON" || s == "on" || s == "1") { plain = 1.0; return true; }
             if (s == "OFF" || s == "off" || s == "0") { plain = 0.0; return true; }
         }
+        if (!offText.empty() && s == offText) { plain = min; return true; }
         char* end = nullptr;
         double v = std::strtod(s.c_str(), &end);
         if (end == s.c_str()) return false;
