@@ -208,6 +208,10 @@ target_include_directories(hem_rack_vcresynth_core PUBLIC ${RACK_DIR}/plugins/vo
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
+hem_rack_plugin(BandCouncil bandcouncil
+  CORE ${RACK_DIR}/plugins/bandcouncil/BandCouncilParams.cpp ${RACK_DIR}/plugins/bandcouncil/BandCouncilEngine.cpp
+  TEST ${RACK_DIR}/tests/test_bandcouncil.cpp)
+target_include_directories(hem_rack_bandcouncil_core PUBLIC ${RACK_DIR}/plugins/eqshared)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
