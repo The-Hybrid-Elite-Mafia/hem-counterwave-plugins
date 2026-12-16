@@ -107,6 +107,9 @@ hem_rack_plugin(MixBond mixbond
 hem_rack_plugin(TapeSaturator tape
   CORE ${RACK_DIR}/plugins/tape/TapeParams.cpp ${RACK_DIR}/plugins/tape/TapeEngine.cpp
   TEST ${RACK_DIR}/tests/test_tape.cpp)
+hem_rack_plugin(LevelPilot levelpilot
+  CORE ${RACK_DIR}/plugins/levelpilot/LevelPilotParams.cpp ${RACK_DIR}/plugins/levelpilot/LevelPilotEngine.cpp
+  TEST ${RACK_DIR}/tests/test_levelpilot.cpp)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)

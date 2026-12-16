@@ -258,6 +258,35 @@ private:
     std::function<void(VSTGUI::CDrawContext*, const VSTGUI::CRect&)> fn_;
 };
 
+// Fader / slider: a metal cap on a recessed track. Bound to a parameter (drag, wheel, double-click = default) and/or
+// showing a telemetry value (motor fader: the cap follows `slot`, scaled from teleMin..teleMax). The glow runs from
+// `zeroFrac` (0 = bottom/left) to the cap.
+struct FaderStyle {
+    bool horizontal = false;
+    VSTGUI::CColor glow = col::cyan;
+    double zeroFrac = 0.0;
+    int slot = -1;
+    double teleMin = 0.0, teleMax = 1.0;
+};
+class Fader : public RackView {
+public:
+    Fader(const VSTGUI::CRect& r, UiContext& ctx, int param, FaderStyle st);
+    void draw(VSTGUI::CDrawContext* c) override;
+    bool tick() override;
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& e) override;
+    void onMouseMoveEvent(VSTGUI::MouseMoveEvent& e) override;
+    void onMouseUpEvent(VSTGUI::MouseUpEvent& e) override;
+    void onMouseCancelEvent(VSTGUI::MouseCancelEvent& e) override;
+    void onMouseWheelEvent(VSTGUI::MouseWheelEvent& e) override;
+private:
+    double frac() const;
+    double fracAt(const VSTGUI::CPoint& p) const;
+    int p_;
+    FaderStyle st_;
+    double shown_ = -1.0;
+    bool drag_ = false;
+};
+
 // Live drawing (curves, scopes): draw lambda + change test.
 class LiveView : public RackView {
 public:
@@ -330,6 +359,7 @@ public:
     Button* action(int id, const VSTGUI::CRect& r, const std::string& text, double fontSize = 14.0, VSTGUI::CColor litCol = col::amber);
     Meter* meter(int slot, const VSTGUI::CRect& r, MeterStyle st = {});
     NeedleMeter* needle(int slot, const VSTGUI::CRect& r, NeedleStyle st = {});
+    Fader* fader(int p, const VSTGUI::CRect& r, FaderStyle st = {});
     // dB scale numbers beside a meter
     void meterScale(const VSTGUI::CRect& meterRect, MeterStyle st, const std::vector<double>& marks, bool rightSide, double size = 13.0);
     Readout* readout(const VSTGUI::CRect& r, std::function<std::string(UiContext&)> fn, double size = 16.0, VSTGUI::CColor c = col::cyan,

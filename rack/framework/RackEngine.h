@@ -52,6 +52,10 @@ public:
     virtual void publish(Telemetry&) {}
     // UI thread: the faceplate pressed a momentary action (reset peak hold, learn, capture...). Must be lock-free.
     virtual void action(int /*id*/) {}
+    // audio thread, once per processed block: an engine that drives one of its own parameters (automation WRITE)
+    // returns true with the parameter index and plain value; the processor sends it to the host as an output
+    // parameter change so the host can record it
+    virtual bool outputParam(int& /*index*/, double& /*plain*/) { return false; }
 };
 
 } // namespace hem::rack

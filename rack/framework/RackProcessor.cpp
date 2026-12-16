@@ -190,6 +190,20 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
         float* wetP[2] = {wetBuf_[0].data(), wetBuf_[1].data()};
         // the engine writes to its own buffer, so the input is still intact for the dry (bypass) path
         engine_->process(inP, wetP, ch, n, side, sideCh);
+        {
+            int oi = -1;
+            double ov = 0.0;
+            if (engine_->outputParam(oi, ov) && oi >= 0 && oi < nParams_ && data.outputParameterChanges) {
+                const double on = info_.params[static_cast<std::size_t>(oi)].toNorm(ov);
+                int32 qi = 0;
+                if (IParamValueQueue* q = data.outputParameterChanges->addParameterData(static_cast<ParamID>(oi), qi)) {
+                    int32 pi = 0;
+                    q->addPoint(done, on, pi);
+                }
+                norm_[static_cast<std::size_t>(oi)].store(on, std::memory_order_relaxed);
+                applied_[static_cast<std::size_t>(oi)] = on;
+            }
+        }
         const bool fading = bypass || bypassMix_ > 0.0f;
         float mixEnd = bypassMix_;
         for (int c = 0; c < ch; ++c) {

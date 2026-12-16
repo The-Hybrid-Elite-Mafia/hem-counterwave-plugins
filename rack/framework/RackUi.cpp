@@ -660,6 +660,129 @@ void NeedleMeter::draw(CDrawContext* c) {
     setDirty(false);
 }
 
+// ------------------------------------------------------------------------------------------------ Fader
+Fader::Fader(const CRect& r, UiContext& ctx, int param, FaderStyle st) : RackView(r, ctx), p_(param), st_(st) {
+    setMouseEnabled(param >= 0);
+}
+
+double Fader::frac() const {
+    if (st_.slot >= 0) return std::clamp((ctx_.tele(st_.slot) - st_.teleMin) / std::max(1e-9, st_.teleMax - st_.teleMin), 0.0, 1.0);
+    return p_ >= 0 ? ctx_.norm(p_) : 0.0;
+}
+
+bool Fader::tick() { return std::fabs(frac() - shown_) > 0.0015; }
+
+double Fader::fracAt(const CPoint& p) const {
+    const CRect r = getViewSize();
+    const double capH = st_.horizontal ? r.getHeight() * 0.9 : r.getWidth() * 0.9;
+    if (st_.horizontal) return std::clamp((p.x - r.left - capH * 0.3) / std::max(1.0, r.getWidth() - capH * 0.6), 0.0, 1.0);
+    return std::clamp((r.bottom - capH * 0.3 - p.y) / std::max(1.0, r.getHeight() - capH * 0.6), 0.0, 1.0);
+}
+
+void Fader::draw(CDrawContext* c) {
+    shown_ = frac();
+    const CRect r = getViewSize();
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    const bool h = st_.horizontal;
+    const double thick = h ? r.getHeight() : r.getWidth();
+    const double capL = thick * 0.6, capW = thick * 0.95;
+    const double len = (h ? r.getWidth() : r.getHeight()) - capL;
+    auto posAt = [&](double f) { return h ? r.left + capL / 2 + f * len : r.bottom - capL / 2 - f * len; };
+    // recessed track
+    const double tw = std::max(6.0, thick * 0.22);
+    CRect track = h ? CRect(r.left + capL / 2, r.getCenter().y - tw / 2, r.right - capL / 2, r.getCenter().y + tw / 2)
+                    : CRect(r.getCenter().x - tw / 2, r.top + capL / 2, r.getCenter().x + tw / 2, r.bottom - capL / 2);
+    recess(c, track, tw / 2);
+    // glow from the zero point to the cap
+    const double p0 = posAt(st_.zeroFrac), p1 = posAt(shown_);
+    CRect g = h ? CRect(std::min(p0, p1), track.top + 2, std::max(p0, p1), track.bottom - 2)
+                : CRect(track.left + 2, std::min(p0, p1), track.right - 2, std::max(p0, p1));
+    for (int i = 3; i >= 1; --i) {
+        c->setFillColor(col::alpha(st_.glow, 30 * (4 - i)));
+        c->drawRect(CRect(g).extend(h ? 0 : i * 1.5, h ? i * 1.5 : 0), kDrawFilled);
+    }
+    c->setFillColor(st_.glow);
+    c->drawRect(g, kDrawFilled);
+    // the cap: brushed metal with a lit centre line
+    CRect cap = h ? CRect(p1 - capL / 2, r.getCenter().y - capW / 2, p1 + capL / 2, r.getCenter().y + capW / 2)
+                  : CRect(r.getCenter().x - capW / 2, p1 - capL / 2, r.getCenter().x + capW / 2, p1 + capL / 2);
+    if (auto path = owned(c->createRoundRectGraphicsPath(cap, 4.0))) {
+        auto gr = owned(CGradient::create(0.0, 1.0, CColor(226, 230, 236, 255), CColor(84, 90, 100, 255)));
+        if (h) c->fillLinearGradient(path, *gr, cap.getTopLeft(), cap.getBottomLeft());
+        else c->fillLinearGradient(path, *gr, cap.getTopLeft(), cap.getTopRight());
+        c->setFrameColor(CColor(20, 22, 26, 255));
+        c->setLineWidth(1.2);
+        c->drawGraphicsPath(path, CDrawContext::kPathStroked);
+    }
+    c->setFrameColor(CColor(30, 32, 36, 200));
+    c->setLineWidth(1.0);
+    for (int k = -2; k <= 2; ++k) {
+        if (k == 0) continue;
+        const double o = k * capL * 0.16;
+        if (h) c->drawLine(CPoint(p1 + o, cap.top + 4), CPoint(p1 + o, cap.bottom - 4));
+        else c->drawLine(CPoint(cap.left + 4, p1 + o), CPoint(cap.right - 4, p1 + o));
+    }
+    c->setFrameColor(st_.glow);
+    c->setLineWidth(2.5);
+    if (h) c->drawLine(CPoint(p1, cap.top + 3), CPoint(p1, cap.bottom - 3));
+    else c->drawLine(CPoint(cap.left + 3, p1), CPoint(cap.right - 3, p1));
+    setDirty(false);
+}
+
+void Fader::onMouseDownEvent(MouseDownEvent& e) {
+    if (p_ < 0 || !e.buttonState.isLeft()) return;
+    if (e.clickCount == 2) {
+        ctx_.set(p_, ctx_.info().params[static_cast<std::size_t>(p_)].defNorm());
+        invalid();
+        e.consumed = true;
+        return;
+    }
+    drag_ = true;
+    ctx_.beginEdit(p_);
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    double v = fracAt(e.mousePosition);
+    if (pr.steps() > 0) v = std::round(v * pr.steps()) / pr.steps();
+    ctx_.performEdit(p_, v);
+    invalid();
+    e.consumed = true;
+}
+
+void Fader::onMouseMoveEvent(MouseMoveEvent& e) {
+    if (!drag_) return;
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    double v = fracAt(e.mousePosition);
+    if (pr.steps() > 0) v = std::round(v * pr.steps()) / pr.steps();
+    if (v != ctx_.norm(p_)) {
+        ctx_.performEdit(p_, v);
+        invalid();
+    }
+    e.consumed = true;
+}
+
+void Fader::onMouseUpEvent(MouseUpEvent& e) {
+    if (drag_) ctx_.endEdit(p_);
+    drag_ = false;
+    e.consumed = true;
+}
+
+void Fader::onMouseCancelEvent(MouseCancelEvent& e) {
+    if (drag_) ctx_.endEdit(p_);
+    drag_ = false;
+    e.consumed = true;
+}
+
+void Fader::onMouseWheelEvent(MouseWheelEvent& e) {
+    if (p_ < 0) return;
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    const double stepN = pr.steps() > 0 ? 1.0 / pr.steps() : (e.modifiers.has(ModifierKey::Shift) ? 0.002 : 0.01);
+    const double d = e.deltaY > 0 ? stepN : (e.deltaY < 0 ? -stepN : 0.0);
+    if (d != 0.0) {
+        ctx_.set(p_, std::clamp(ctx_.norm(p_) + d, 0.0, 1.0));
+        invalid();
+    }
+    e.consumed = true;
+}
+
 // ------------------------------------------------------------------------------------------------ Readout
 Readout::Readout(const CRect& r, UiContext& ctx, std::function<std::string(UiContext&)> fn, double size, CColor c, bool box)
     : RackView(r, ctx), fn_(std::move(fn)), size_(size), col_(c), box_(box) {
@@ -892,6 +1015,12 @@ void UiBuilder::meterScale(const CRect& mr, MeterStyle st, const std::vector<dou
         }
     });
 }
+Fader* UiBuilder::fader(int p, const CRect& r, FaderStyle st) {
+    auto* f = new Fader(r, ctx, p, st);
+    add(f);
+    return f;
+}
+
 NeedleMeter* UiBuilder::needle(int slot, const CRect& r, NeedleStyle st) {
     auto* m = new NeedleMeter(r, ctx, slot, std::move(st));
     add(m);
