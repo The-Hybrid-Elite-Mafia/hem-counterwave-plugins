@@ -64,8 +64,27 @@ public:
     void applyPreset(int i);
     void userEdited() { if (!applying_) lastPreset = -1; }
     int lastPreset = -1;
+
+    // ---- studio bar (the bottom bar of the Elite Rack plates)
+    // every control back to its default
+    void resetAll();
+    // A/B compare: two complete settings; the first press copies A into B
+    void abToggle();
+    int abSide = 0;
+    // user preset files: "HEMPRESET 1", the plugin name, then one "index<TAB>value<TAB>name" line per control
+    std::string presetText() const;
+    bool applyPresetText(const std::string& text);
+    // file dialogs / audition / export: the real editor implements these, the screenshot tool leaves them empty
+    virtual void savePresetFile() {}
+    virtual void loadPresetFile() {}
+    virtual void loadAudio() {}
+    virtual void transport(int /*cmd: 0 pause, 1 play, 2 rewind*/) {}
+    virtual void exportAudio(bool /*withDeltaStem*/) {}
+    virtual std::string audioName() const { return {}; }
+    virtual std::string statusText() const { return {}; } // export progress / errors
 private:
     std::vector<double> snapshot_;
+    std::vector<double> ab_[2];
     bool applying_ = false;
 };
 
@@ -110,11 +129,31 @@ public:
     void draw(VSTGUI::CDrawContext* c) override;
     bool tick() override;
     void onMouseWheelEvent(VSTGUI::MouseWheelEvent& e) override;
+    // drag up / down like a knob, double-click = default
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& e) override;
+    void onMouseMoveEvent(VSTGUI::MouseMoveEvent& e) override;
+    void onMouseUpEvent(VSTGUI::MouseUpEvent& e) override;
+    void onMouseCancelEvent(VSTGUI::MouseCancelEvent& e) override;
 private:
     int p_;
     double size_;
     VSTGUI::CColor col_;
     std::string shown_;
+    bool drag_ = false;
+    double y0_ = 0.0, v0_ = 0.0;
+};
+
+// round section power switch (the plates' power symbol beside a section title): a toggle parameter
+class PowerButton : public RackView {
+public:
+    PowerButton(const VSTGUI::CRect& r, UiContext& ctx, int param, VSTGUI::CColor litCol = col::amber) : RackView(r, ctx), p_(param), lit_(litCol) {}
+    void draw(VSTGUI::CDrawContext* c) override;
+    bool tick() override { return (ctx_.plain(p_) >= 0.5 ? 1 : 0) != shown_; }
+    void onMouseDownEvent(VSTGUI::MouseDownEvent& e) override;
+private:
+    int p_;
+    VSTGUI::CColor lit_;
+    int shown_ = -1;
 };
 
 class Button : public RackView {
@@ -270,6 +309,7 @@ public:
     // one button per list item, in a grid of `cols` columns
     void selector(int p, const VSTGUI::CRect& r, int cols, double gap = 6.0, double fontSize = 14.0, VSTGUI::CColor litCol = col::cyan,
                   const std::vector<std::string>& texts = {});
+    PowerButton* power(int p, double cx, double cy, double d = 26.0, VSTGUI::CColor litCol = col::amber);
     Button* toggle(int p, const VSTGUI::CRect& r, const std::string& text, double fontSize = 14.0, VSTGUI::CColor litCol = col::cyan);
     Button* select(int p, double target, const VSTGUI::CRect& r, const std::string& text, double fontSize = 14.0, VSTGUI::CColor litCol = col::cyan);
     Button* action(int id, const VSTGUI::CRect& r, const std::string& text, double fontSize = 14.0, VSTGUI::CColor litCol = col::amber);
@@ -285,6 +325,11 @@ public:
     // value box with + / - buttons (list parameters: steps through the items)
     void stepper(int p, const VSTGUI::CRect& r, double size = 18.0);
     PresetList* presets(const VSTGUI::CRect& r, double rowH = 22.0, double fontSize = 14.0);
+    // one-line preset picker: [ name  v ] with < > (click the name for the full list)
+    void presetBar(const VSTGUI::CRect& r, double fontSize = 15.0);
+    // the Elite Rack bottom bar: PRESET picker, SAVE, LOAD, A/B, LOAD AUDIO, play, pause, file status, RESET THIS SUITE,
+    // MASTER / STEM EXPORT. Laid out across r.
+    void studioBar(const VSTGUI::CRect& r);
     void add(VSTGUI::CView* v);
 private:
     double h_ = kFrameH;

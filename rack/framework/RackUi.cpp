@@ -2,14 +2,19 @@
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "RackUi.h"
 
+#include "vstgui/lib/cframe.h"
 #include "vstgui/lib/cgradient.h"
+#include "vstgui/lib/controls/coptionmenu.h"
 #include "vstgui/lib/cgraphicspath.h"
 #include "vstgui/lib/cgraphicstransform.h"
 #include "vstgui/lib/events.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 #include <numbers>
+#include <sstream>
 
 using namespace VSTGUI;
 
@@ -99,6 +104,67 @@ void UiContext::applyPreset(int i) {
     }
     applying_ = false;
     lastPreset = i;
+}
+
+void UiContext::resetAll() {
+    const auto& inf = info();
+    for (std::size_t p = 0; p < inf.params.size(); ++p) {
+        if (inf.params[p].hidden) continue;
+        set(static_cast<int>(p), inf.params[p].defNorm());
+    }
+    lastPreset = 0 < static_cast<int>(inf.presets.size()) && inf.presets[0].values.empty() ? 0 : -1;
+}
+
+void UiContext::abToggle() {
+    const auto& inf = info();
+    auto& cur = ab_[abSide];
+    cur.resize(inf.params.size());
+    for (std::size_t p = 0; p < inf.params.size(); ++p) cur[p] = norm(static_cast<int>(p));
+    abSide ^= 1;
+    auto& next = ab_[abSide];
+    if (next.empty()) {
+        next = cur; // B starts as a copy of A
+        return;
+    }
+    const int keep = lastPreset;
+    applying_ = true;
+    for (std::size_t p = 0; p < next.size() && p < inf.params.size(); ++p)
+        if (!inf.params[p].hidden && next[p] != norm(static_cast<int>(p))) set(static_cast<int>(p), next[p]);
+    applying_ = false;
+    lastPreset = keep;
+}
+
+std::string UiContext::presetText() const {
+    const auto& inf = info();
+    std::ostringstream o;
+    o << "HEMPRESET 1\n" << inf.name << "\n";
+    char b[64];
+    for (std::size_t p = 0; p < inf.params.size(); ++p) {
+        if (inf.params[p].hidden) continue;
+        std::snprintf(b, sizeof b, "%.10g", plain(static_cast<int>(p)));
+        o << p << '\t' << b << '\t' << inf.params[p].name << "\n";
+    }
+    return o.str();
+}
+
+bool UiContext::applyPresetText(const std::string& text) {
+    const auto& inf = info();
+    std::istringstream in(text);
+    std::string line;
+    if (!std::getline(in, line) || line.rfind("HEMPRESET", 0) != 0) return false;
+    if (!std::getline(in, line)) return false;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (line != inf.name) return false; // a preset from another plugin
+    while (std::getline(in, line)) {
+        const auto t1 = line.find('\t');
+        if (t1 == std::string::npos) continue;
+        const int idx = std::atoi(line.substr(0, t1).c_str());
+        const double v = std::strtod(line.c_str() + t1 + 1, nullptr);
+        if (idx < 0 || idx >= static_cast<int>(inf.params.size()) || inf.params[static_cast<std::size_t>(idx)].hidden) continue;
+        setPlain(idx, v);
+    }
+    lastPreset = -1;
+    return true;
 }
 
 // ------------------------------------------------------------------------------------------------ Knob
@@ -214,6 +280,83 @@ void ValueBox::onMouseWheelEvent(MouseWheelEvent& e) {
     const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
     const double stepN = pr.steps() > 0 ? 1.0 / pr.steps() : 0.005;
     if (e.deltaY != 0) ctx_.set(p_, std::clamp(ctx_.norm(p_) + (e.deltaY > 0 ? stepN : -stepN), 0.0, 1.0));
+    e.consumed = true;
+}
+
+void ValueBox::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    if (e.clickCount == 2) {
+        ctx_.set(p_, ctx_.info().params[static_cast<std::size_t>(p_)].defNorm());
+        e.consumed = true;
+        return;
+    }
+    drag_ = true;
+    y0_ = e.mousePosition.y;
+    v0_ = ctx_.norm(p_);
+    ctx_.beginEdit(p_);
+    e.consumed = true;
+}
+void ValueBox::onMouseMoveEvent(MouseMoveEvent& e) {
+    if (!drag_) return;
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    double v = std::clamp(v0_ + (y0_ - e.mousePosition.y) / (e.modifiers.has(ModifierKey::Shift) ? 1200.0 : 260.0), 0.0, 1.0);
+    if (pr.steps() > 0) v = std::round(v * pr.steps()) / pr.steps();
+    if (v != ctx_.norm(p_)) ctx_.performEdit(p_, v);
+    e.consumed = true;
+}
+void ValueBox::onMouseUpEvent(MouseUpEvent& e) {
+    if (drag_) ctx_.endEdit(p_);
+    drag_ = false;
+    e.consumed = true;
+}
+void ValueBox::onMouseCancelEvent(MouseCancelEvent& e) {
+    if (drag_) ctx_.endEdit(p_);
+    drag_ = false;
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ PowerButton
+void PowerButton::draw(CDrawContext* c) {
+    const bool on = ctx_.plain(p_) >= 0.5;
+    shown_ = on ? 1 : 0;
+    const CRect r = getViewSize();
+    const CPoint ce = r.getCenter();
+    const double R = r.getWidth() / 2.0;
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    if (on)
+        for (int i = 3; i >= 1; --i) {
+            c->setFillColor(col::alpha(lit_, 18 * i));
+            c->drawEllipse(CRect(ce.x - R - i * 1.5, ce.y - R - i * 1.5, ce.x + R + i * 1.5, ce.y + R + i * 1.5), kDrawFilled);
+        }
+    if (auto path = owned(c->createGraphicsPath())) {
+        path->addEllipse(CRect(ce.x - R, ce.y - R, ce.x + R, ce.y + R));
+        auto g = owned(CGradient::create(0.0, 1.0, CColor(52, 58, 70, 255), CColor(16, 19, 24, 255)));
+        c->fillLinearGradient(path, *g, CPoint(ce.x, ce.y - R), CPoint(ce.x, ce.y + R));
+        c->setFrameColor(CColor(90, 98, 112, 255));
+        c->setLineWidth(1.2);
+        c->drawGraphicsPath(path, CDrawContext::kPathStroked);
+    }
+    // power symbol: open ring + bar
+    const CColor k = on ? lit_ : col::dim;
+    c->setLineStyle(CLineStyle(CLineStyle::kLineCapRound));
+    c->setLineWidth(std::max(1.6, R * 0.16));
+    c->setFrameColor(k);
+    CDrawContext::LineList lines;
+    const double rr = R * 0.5;
+    CPoint prev = polar(ce, rr, 35.0);
+    for (int i = 1; i <= 24; ++i) {
+        const CPoint q = polar(ce, rr, 35.0 + 290.0 * i / 24.0);
+        lines.emplace_back(prev, q);
+        prev = q;
+    }
+    c->drawLines(lines);
+    c->drawLine(CPoint(ce.x, ce.y - R * 0.62), CPoint(ce.x, ce.y - R * 0.08));
+    setDirty(false);
+}
+void PowerButton::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    ctx_.setPlain(p_, ctx_.plain(p_) >= 0.5 ? 0.0 : 1.0);
+    invalid();
     e.consumed = true;
 }
 
@@ -581,7 +724,11 @@ void UiBuilder::title(const std::string& name, const std::string& tagline, const
     // left of the crown: plugin name; right of the crown: what it does
     paint(CRect(kPlateX0 + 26, kPlateY0 + 14, 735, kPlateY0 + 120), [name](CDrawContext* c, const CRect& r) {
         plainText(c, CRect(r.left, r.top, r.right, r.top + 26), "HEM ELITE RACK", 18.0, col::amber, kLeftText);
-        glowText(c, CRect(r.left, r.top + 28, r.right, r.top + 84), name, 46.0, col::cyan, kLeftText);
+        // long names shrink to stay clear of the crown badge
+        double size = 46.0;
+        c->setFont(rackFont(size));
+        while (size > 26.0 && c->getStringWidth(name.c_str()) > r.getWidth() - 8.0) c->setFont(rackFont(size -= 1.0));
+        glowText(c, CRect(r.left, r.top + 28, r.right, r.top + 84), name, size, col::cyan, kLeftText);
     });
     paint(CRect(945, kPlateY0 + 14, kPlateX1 - 26, kPlateY0 + 120), [tagline, features](CDrawContext* c, const CRect& r) {
         plainText(c, CRect(r.left, r.top + 4, r.right, r.top + 34), tagline, 20.0, col::label, kRightText);
@@ -657,6 +804,11 @@ void UiBuilder::selector(int p, const CRect& r, int cols, double gap, double fon
 
 Button* UiBuilder::toggle(int p, const CRect& r, const std::string& text, double fontSize, CColor litCol) {
     auto* b = new Button(r, ctx, Button::Mode::Toggle, p, 1.0, text, fontSize, litCol);
+    add(b);
+    return b;
+}
+PowerButton* UiBuilder::power(int p, double cx, double cy, double d, CColor litCol) {
+    auto* b = new PowerButton(CRect(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2), ctx, p, litCol);
     add(b);
     return b;
 }
@@ -742,6 +894,170 @@ PresetList* UiBuilder::presets(const CRect& r, double rowH, double fontSize) {
     add(prev);
     add(next);
     return v;
+}
+
+namespace {
+// [ name  v ]: click for the full preset list (a menu)
+class PresetBox : public RackView {
+public:
+    PresetBox(const CRect& r, UiContext& ctx, double size) : RackView(r, ctx), size_(size) {}
+    std::string name() const {
+        const auto& pr = ctx_.info().presets;
+        if (ctx_.lastPreset >= 0 && ctx_.lastPreset < static_cast<int>(pr.size())) return pr[static_cast<std::size_t>(ctx_.lastPreset)].name;
+        return "--";
+    }
+    bool tick() override { return name() != shown_; }
+    void draw(CDrawContext* c) override {
+        shown_ = name();
+        const CRect r = getViewSize();
+        recess(c, r, 5.0);
+        glowText(c, CRect(r.left + 10, r.top, r.right - 30, r.bottom), shown_, size_, col::cyan);
+        // drop-down arrow
+        const double cx = r.right - 17, cy = r.getCenter().y;
+        if (auto path = owned(c->createGraphicsPath())) {
+            path->beginSubpath(CPoint(cx - 6, cy - 3));
+            path->addLine(CPoint(cx + 6, cy - 3));
+            path->addLine(CPoint(cx, cy + 4));
+            path->closeSubpath();
+            c->setFillColor(col::label);
+            c->drawGraphicsPath(path, CDrawContext::kPathFilled);
+        }
+        setDirty(false);
+    }
+    void onMouseDownEvent(MouseDownEvent& e) override {
+        e.consumed = true;
+        CFrame* f = getFrame();
+        if (!f) return;
+        auto menu = makeOwned<COptionMenu>();
+        const auto& pr = ctx_.info().presets;
+        for (const auto& p : pr) menu->addEntry(p.name.c_str());
+        UiContext* c = &ctx_;
+        CPoint where(getViewSize().left, getViewSize().bottom);
+        localToFrame(where);
+        menu->popup(f, where, [c](COptionMenu* m) { c->applyPreset(m->getLastResult()); });
+    }
+private:
+    double size_;
+    std::string shown_;
+};
+
+// play / pause / rewind symbols on top of a button
+void transportIcon(CDrawContext* c, const CRect& r, int kind, const CColor& k) {
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    const CPoint ce = r.getCenter();
+    const double s = std::min(r.getWidth(), r.getHeight()) * 0.26;
+    c->setFillColor(k);
+    if (kind == 1) {
+        if (auto path = owned(c->createGraphicsPath())) {
+            path->beginSubpath(CPoint(ce.x - s * 0.8, ce.y - s));
+            path->addLine(CPoint(ce.x + s, ce.y));
+            path->addLine(CPoint(ce.x - s * 0.8, ce.y + s));
+            path->closeSubpath();
+            c->drawGraphicsPath(path, CDrawContext::kPathFilled);
+        }
+    } else {
+        c->drawRect(CRect(ce.x - s * 0.8, ce.y - s, ce.x - s * 0.25, ce.y + s), kDrawFilled);
+        c->drawRect(CRect(ce.x + s * 0.25, ce.y - s, ce.x + s * 0.8, ce.y + s), kDrawFilled);
+    }
+}
+
+std::string clock(double sec) {
+    const int t = static_cast<int>(std::max(0.0, sec));
+    char b[16];
+    std::snprintf(b, sizeof b, "%d:%02d", t / 60, t % 60);
+    return b;
+}
+} // namespace
+
+void UiBuilder::presetBar(const CRect& r, double fontSize) {
+    const int n = static_cast<int>(ctx.info().presets.size());
+    UiContext* c = &ctx;
+    const double h = r.getHeight();
+    auto* prev = new Button(CRect(r.left, r.top, r.left + h, r.bottom), ctx, Button::Mode::Local, -1, 0, "<", 18.0);
+    prev->onPress = [c, n] { c->applyPreset(c->lastPreset <= 0 ? n - 1 : c->lastPreset - 1); };
+    add(new PresetBox(CRect(r.left + h + 6, r.top, r.right - h - 6, r.bottom), ctx, fontSize));
+    auto* next = new Button(CRect(r.right - h, r.top, r.right, r.bottom), ctx, Button::Mode::Local, -1, 0, ">", 18.0);
+    next->onPress = [c, n] { c->applyPreset(c->lastPreset < 0 || c->lastPreset >= n - 1 ? 0 : c->lastPreset + 1); };
+    add(prev);
+    add(next);
+}
+
+void UiBuilder::studioBar(const CRect& r) {
+    UiContext* c = &ctx;
+    const double y0 = r.top, y1 = r.bottom, H = r.getHeight();
+    const double W = r.getWidth();
+    // proportions follow the plates' bottom bar
+    double x = r.left;
+    auto at = [&](double w) { const CRect q(x, y0, x + w, y1); x += w; return q; };
+    label(at(W * 0.055), "PRESET:", 14.0, col::label, kLeftText);
+    presetBar(at(W * 0.215), 14.5);
+    x += W * 0.012;
+    auto* save = new Button(at(W * 0.058), ctx, Button::Mode::Local, -1, 0, "SAVE", 14.0);
+    save->onPress = [c] { c->savePresetFile(); };
+    add(save);
+    x += W * 0.008;
+    auto* load = new Button(at(W * 0.058), ctx, Button::Mode::Local, -1, 0, "LOAD", 14.0);
+    load->onPress = [c] { c->loadPresetFile(); };
+    add(load);
+    x += W * 0.008;
+    auto* ab = new Button(at(W * 0.052), ctx, Button::Mode::Local, -1, 0, "A / B", 14.0, col::amber);
+    ab->onPress = [c] { c->abToggle(); };
+    ab->litWhen = [c] { return c->abSide == 1; };
+    add(ab);
+    // divider
+    x += W * 0.014;
+    paint(CRect(x - W * 0.007 - 1, y0 + 4, x - W * 0.007 + 1, y1 - 4), [](CDrawContext* d, const CRect& q) {
+        d->setFillColor(col::titanium);
+        d->drawRect(q, kDrawFilled);
+    });
+    auto* la = new Button(at(W * 0.088), ctx, Button::Mode::Local, -1, 0, "LOAD AUDIO", 14.0);
+    la->onPress = [c] { c->loadAudio(); };
+    add(la);
+    x += W * 0.008;
+    const CRect playR = at(H * 1.15);
+    auto* play = new Button(playR, ctx, Button::Mode::Local, -1, 0, "", 14.0, col::cyan);
+    play->onPress = [c] { c->transport(1); };
+    play->litWhen = [c] { return c->tele(Telemetry::kAudPlaySlot) > 0.5f; };
+    add(play);
+    paint(playR, [](CDrawContext* d, const CRect& q) { transportIcon(d, q, 1, col::label); });
+    x += W * 0.006;
+    const CRect pauseR = at(H * 1.15);
+    auto* pause = new Button(pauseR, ctx, Button::Mode::Local, -1, 0, "", 14.0, col::amber);
+    pause->onPress = [c] { c->transport(0); };
+    pause->litWhen = [c] { return c->tele(Telemetry::kAudLenSlot) > 0.0f && c->tele(Telemetry::kAudPlaySlot) < 0.5f; };
+    add(pause);
+    paint(pauseR, [](CDrawContext* d, const CRect& q) { transportIcon(d, q, 0, col::label); });
+    x += W * 0.008;
+    // file / export status
+    const double statusW = r.right - x - W * 0.27;
+    readout(at(statusW), [](UiContext& u) {
+        const std::string st = u.statusText();
+        if (!st.empty()) return st;
+        const float len = u.tele(Telemetry::kAudLenSlot);
+        if (len <= 0.0f) return std::string("no audio loaded");
+        std::string n = u.audioName();
+        if (n.size() > 22) n = n.substr(0, 20) + "..";
+        return n + "  " + clock(u.tele(Telemetry::kAudPosSlot)) + " / " + clock(len);
+    }, 13.0, col::label, true);
+    x += W * 0.01;
+    auto* reset = new Button(at(W * 0.115), ctx, Button::Mode::Local, -1, 0, "RESET THIS SUITE", 13.5, col::amber);
+    reset->onPress = [c] { c->resetAll(); };
+    add(reset);
+    x += W * 0.01;
+    auto* ex = new Button(CRect(x, y0, r.right, y1), ctx, Button::Mode::Local, -1, 0, "MASTER / STEM EXPORT", 13.5, col::amber);
+    ex->onPress = [c, ex] {
+        CFrame* f = ex->getFrame();
+        if (!f) return;
+        auto menu = makeOwned<COptionMenu>();
+        menu->addEntry("Export master (processed file)");
+        menu->addEntry("Export master + delta stem (what the plugin changed)");
+        CPoint where(ex->getViewSize().left, ex->getViewSize().top);
+        ex->localToFrame(where);
+        menu->popup(f, where, [c](COptionMenu* m) {
+            if (m->getLastResult() >= 0) c->exportAudio(m->getLastResult() == 1);
+        });
+    };
+    add(ex);
 }
 
 } // namespace hem::rack

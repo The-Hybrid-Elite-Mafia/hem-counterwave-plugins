@@ -39,7 +39,12 @@ function(hem_rack_plugin NAME DIR)
       ${RACK_DIR}/framework/RackEditor.cpp)
     target_link_libraries(${target} PRIVATE sdk hem_rack_framework hem_rack_ui ${core})
     target_compile_options(${target} PRIVATE ${HEM_WARNINGS})
-    smtg_target_add_plugin_resources(${target} RESOURCES ${RACK_DIR}/resources/rack_frame.png ${RACK_DIR}/resources/rack_knob.png)
+    # the SDK copies a resource with a custom command keyed on the source file, and a source file can drive only one
+    # such command per directory: give every plugin its own copy of the shared art or only the first gets it
+    set(res ${CMAKE_CURRENT_BINARY_DIR}/res_${DIR})
+    configure_file(${RACK_DIR}/resources/rack_frame.png ${res}/rack_frame.png COPYONLY)
+    configure_file(${RACK_DIR}/resources/rack_knob.png ${res}/rack_knob.png COPYONLY)
+    smtg_target_add_plugin_resources(${target} RESOURCES ${res}/rack_frame.png ${res}/rack_knob.png)
     set(HEM_RACK_PLUGINS ${HEM_RACK_PLUGINS} ${target} CACHE INTERNAL "")
 
     # VST3-level test: processor/controller from this plugin's own factory code
@@ -88,6 +93,10 @@ hem_rack_plugin(ParamEq parametric_eq
 hem_rack_plugin(MasterLimiter master_limiter
   CORE ${RACK_DIR}/plugins/master_limiter/MasterLimiterParams.cpp ${RACK_DIR}/plugins/master_limiter/MasterLimiterEngine.cpp
   TEST ${RACK_DIR}/tests/test_master_limiter.cpp)
+
+hem_rack_plugin(Sub808Architect sub808
+  CORE ${RACK_DIR}/plugins/sub808/Sub808Params.cpp ${RACK_DIR}/plugins/sub808/Sub808Engine.cpp
+  TEST ${RACK_DIR}/tests/test_sub808.cpp)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)

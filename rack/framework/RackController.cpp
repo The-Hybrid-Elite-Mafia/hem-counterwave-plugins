@@ -8,7 +8,10 @@
 #include "pluginterfaces/base/ustring.h"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -96,6 +99,109 @@ void RackController::sendAction(int id) {
         sendMessage(m);
         m->release();
     }
+}
+
+tresult PLUGIN_API RackController::terminate() {
+    if (exp_.joinable()) exp_.join();
+    return EditControllerEx1::terminate();
+}
+
+bool RackController::loadAudio(const std::string& path, std::string& err) {
+    if (expBusy_.load()) { err = "wait for the export to finish"; return false; }
+    if (exp_.joinable()) exp_.join();
+    WavAudio a;
+    if (!readWavFile(path, a, err)) return false;
+    const double hostRate = tele(Telemetry::kRateSlot) > 1000.0f ? tele(Telemetry::kRateSlot) : 48000.0;
+    std::vector<float> l = resampleCubic(a.l, a.rate, hostRate), r = resampleCubic(a.r, a.rate, hostRate);
+    IMessage* m = allocateMessage();
+    if (!m) { err = "the host didn't let the plugin send the audio"; return false; }
+    m->setMessageID(kMsgAudio);
+    m->getAttributes()->setBinary("l", l.data(), static_cast<uint32>(l.size() * sizeof(float)));
+    m->getAttributes()->setBinary("r", r.data(), static_cast<uint32>(r.size() * sizeof(float)));
+    sendMessage(m);
+    m->release();
+    src_ = std::move(a);
+    const std::filesystem::path p = utf8Path(path);
+    const std::u8string fn = p.filename().u8string(), dir = p.parent_path().u8string();
+    srcName_.assign(reinterpret_cast<const char*>(fn.data()), fn.size());
+    srcDir_.assign(reinterpret_cast<const char*>(dir.data()), dir.size());
+    return true;
+}
+
+void RackController::transport(int cmd) {
+    if (IMessage* m = allocateMessage()) {
+        m->setMessageID(kMsgTransport);
+        m->getAttributes()->setInt("cmd", cmd);
+        sendMessage(m);
+        m->release();
+    }
+}
+
+bool RackController::startExport(const std::string& path, bool delta, std::string& err) {
+    if (src_.l.empty()) { err = "load a WAV first (LOAD AUDIO)"; return false; }
+    if (expBusy_.load()) { err = "an export is already running"; return false; }
+    if (exp_.joinable()) exp_.join();
+    std::vector<double> plain(info_.params.size());
+    for (std::size_t i = 0; i < plain.size(); ++i) plain[i] = info_.params[i].toPlain(getParamNormalized(static_cast<ParamID>(i)));
+    expBusy_.store(true);
+    expProgress_.store(0.0f);
+    exp_ = std::thread(&RackController::exportJob, this, path, delta, std::move(plain));
+    return true;
+}
+
+void RackController::exportJob(std::string path, bool delta, std::vector<double> plain) {
+    auto eng = info_.makeEngine();
+    constexpr int kBlock = 1024;
+    eng->prepare(src_.rate, kBlock, 2);
+    for (std::size_t i = 0; i < plain.size(); ++i) eng->setParam(static_cast<int>(i), plain[i]);
+    eng->reset();
+    const std::size_t n = src_.frames();
+    const std::size_t total = n + static_cast<std::size_t>(std::max(0, eng->maxLatencySamples())) + kBlock;
+    std::vector<float> ol(total), orr(total), il(kBlock), ir(kBlock), side(kBlock, 0.0f);
+    for (std::size_t pos = 0; pos < total; pos += kBlock) {
+        const int len = static_cast<int>(std::min<std::size_t>(kBlock, total - pos));
+        for (int i = 0; i < len; ++i) {
+            const std::size_t k = pos + static_cast<std::size_t>(i);
+            il[static_cast<std::size_t>(i)] = k < n ? src_.l[k] : 0.0f;
+            ir[static_cast<std::size_t>(i)] = k < n ? src_.r[k] : 0.0f;
+        }
+        const float* in[2] = {il.data(), ir.data()};
+        float* out[2] = {ol.data() + pos, orr.data() + pos};
+        const float* sd[2] = {side.data(), side.data()};
+        eng->process(in, out, 2, len, info_.sidechain ? sd : nullptr, info_.sidechain ? 2 : 0);
+        expProgress_.store(static_cast<float>(static_cast<double>(pos) / static_cast<double>(total)));
+    }
+    const std::size_t L = static_cast<std::size_t>(std::max(0, eng->latencySamples()));
+    std::vector<float> l(ol.begin() + static_cast<long>(L), ol.begin() + static_cast<long>(L + n));
+    std::vector<float> r(orr.begin() + static_cast<long>(L), orr.begin() + static_cast<long>(L + n));
+    std::string err, msg;
+    bool ok = writeWav24(path, l, r, src_.rate, err);
+    if (ok && delta) {
+        for (std::size_t i = 0; i < n; ++i) {
+            l[i] -= src_.l[i];
+            r[i] -= src_.r[i];
+        }
+        std::filesystem::path dp = utf8Path(path);
+        dp.replace_filename(dp.stem().u8string() + u8"_delta" + dp.extension().u8string());
+        const std::u8string ds = dp.u8string();
+        ok = writeWav24(std::string(reinterpret_cast<const char*>(ds.data()), ds.size()), l, r, src_.rate, err);
+    }
+    {
+        std::lock_guard<std::mutex> lk(expMx_);
+        expMsg_ = ok ? (delta ? "SAVED MASTER + DELTA STEM" : "SAVED MASTER") : "EXPORT FAILED: " + err;
+    }
+    expProgress_.store(1.0f);
+    expBusy_.store(false);
+}
+
+std::string RackController::exportStatus() const {
+    if (expBusy_.load()) {
+        char b[48];
+        std::snprintf(b, sizeof b, "EXPORTING %d%%", static_cast<int>(expProgress_.load() * 100.0f));
+        return b;
+    }
+    std::lock_guard<std::mutex> lk(expMx_);
+    return expMsg_;
 }
 
 tresult PLUGIN_API RackController::notify(IMessage* message) {

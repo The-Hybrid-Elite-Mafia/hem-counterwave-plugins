@@ -15,6 +15,12 @@ class Telemetry {
 public:
     static constexpr int kSlots = 2048;
     static constexpr int kLatencySlot = kSlots - 1; // written by the processor: the engine's current latency
+    // also written by the processor (the faceplate's audition player); engines keep their own slots below kFirstFrameworkSlot
+    static constexpr int kRateSlot = kSlots - 2;     // host sample rate
+    static constexpr int kAudPosSlot = kSlots - 3;   // audition play position (seconds)
+    static constexpr int kAudLenSlot = kSlots - 4;   // loaded audition clip length (seconds, 0 = none)
+    static constexpr int kAudPlaySlot = kSlots - 5;  // 1 = audition playing
+    static constexpr int kFirstFrameworkSlot = kSlots - 16;
     void set(int i, float v) {
         if (i >= 0 && i < kSlots) v_[static_cast<std::size_t>(i)].store(v, std::memory_order_relaxed);
     }

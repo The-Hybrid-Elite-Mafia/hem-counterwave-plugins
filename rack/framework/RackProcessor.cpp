@@ -31,7 +31,14 @@ RackProcessor::RackProcessor(const PluginInfo& info) : info_(info) {
     snap_.assign(Telemetry::kSlots, 0.0f);
 }
 
-RackProcessor::~RackProcessor() = default;
+RackProcessor::~RackProcessor() {
+    freeRetired();
+    delete pendingClip_.exchange(nullptr);
+    delete clip_;
+}
+
+
+void RackProcessor::freeRetired() { delete retiredClip_.exchange(nullptr, std::memory_order_acq_rel); }
 
 tresult PLUGIN_API RackProcessor::initialize(FUnknown* context) {
     const tresult r = AudioEffect::initialize(context);
@@ -74,6 +81,7 @@ void RackProcessor::prepareEngine() {
     dryLen_ = std::max(engine_->maxLatencySamples(), latency_) + 1;
     dryLine_.assign(2, std::vector<float>(static_cast<std::size_t>(dryLen_), 0.0f));
     wetBuf_.assign(2, std::vector<float>(static_cast<std::size_t>(maxBlock_), 0.0f));
+    audIn_.assign(2, std::vector<float>(static_cast<std::size_t>(maxBlock_), 0.0f));
     dryPos_ = 0;
     bypassMix_ = norm_[static_cast<std::size_t>(nParams_)].load() >= 0.5 ? 1.0f : 0.0f;
 }
@@ -124,6 +132,27 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
     applyChanged();
     const int act = pendingAction_.exchange(-1, std::memory_order_acq_rel);
     if (act >= 0) engine_->action(act);
+    // audition player: take a newly loaded clip once the retired slot is free to park the old one in (the message
+    // thread frees it at the next poll); nothing is allocated or freed here
+    if (!retiredClip_.load(std::memory_order_acquire)) {
+        if (AuditionClip* nc = pendingClip_.exchange(nullptr, std::memory_order_acq_rel)) {
+            retiredClip_.store(clip_, std::memory_order_release);
+            clip_ = nc;
+            playPos_ = 0;
+            playing_ = false;
+        }
+    }
+    const int tcmd = transport_.exchange(-1, std::memory_order_acq_rel);
+    if (tcmd == 0) playing_ = false;
+    else if (tcmd == 1) playing_ = clip_ != nullptr && !clip_->l.empty();
+    else if (tcmd == 2) playPos_ = 0;
+    else if (tcmd == 3) {
+        playing_ = false;
+        if (clip_ && !retiredClip_.load(std::memory_order_acquire)) {
+            retiredClip_.store(clip_, std::memory_order_release);
+            clip_ = nullptr;
+        }
+    }
 
     if (data.numInputs < 1 || data.numOutputs < 1 || data.numSamples <= 0) return kResultOk;
     AudioBusBuffers& in = data.inputs[0];
@@ -146,6 +175,18 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
     while (done < data.numSamples) {
         const int n = std::min(maxBlock_, data.numSamples - done);
         const float* inP[2] = {ip[0] + done, ip[ch > 1 ? 1 : 0] + done};
+        if (playing_ && clip_) { // audition: the loaded file replaces the track's input (looping)
+            const std::size_t len = clip_->l.size();
+            for (int i = 0; i < n; ++i) {
+                audIn_[0][static_cast<std::size_t>(i)] = clip_->l[playPos_];
+                audIn_[1][static_cast<std::size_t>(i)] = clip_->r[playPos_];
+                if (++playPos_ >= len) playPos_ = 0;
+            }
+            if (ch == 1)
+                for (int i = 0; i < n; ++i) audIn_[0][static_cast<std::size_t>(i)] = 0.5f * (audIn_[0][static_cast<std::size_t>(i)] + audIn_[1][static_cast<std::size_t>(i)]);
+            inP[0] = audIn_[0].data();
+            inP[1] = audIn_[ch > 1 ? 1 : 0].data();
+        }
         float* wetP[2] = {wetBuf_[0].data(), wetBuf_[1].data()};
         // the engine writes to its own buffer, so the input is still intact for the dry (bypass) path
         engine_->process(inP, wetP, ch, n, side, sideCh);
@@ -178,6 +219,10 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
     for (int c = ch; c < out.numChannels; ++c) std::memset(op[c], 0, static_cast<std::size_t>(data.numSamples) * sizeof(float));
     engine_->publish(telemetry_);
     telemetry_.set(Telemetry::kLatencySlot, static_cast<float>(engine_->latencySamples()));
+    telemetry_.set(Telemetry::kRateSlot, static_cast<float>(sampleRate_));
+    telemetry_.set(Telemetry::kAudLenSlot, clip_ ? static_cast<float>(static_cast<double>(clip_->l.size()) / sampleRate_) : 0.0f);
+    telemetry_.set(Telemetry::kAudPosSlot, static_cast<float>(static_cast<double>(playPos_) / sampleRate_));
+    telemetry_.set(Telemetry::kAudPlaySlot, playing_ ? 1.0f : 0.0f);
     telemetry_.bump();
     return kResultOk;
 }
@@ -209,6 +254,7 @@ tresult PLUGIN_API RackProcessor::getState(IBStream* state) {
 tresult PLUGIN_API RackProcessor::notify(IMessage* message) {
     if (!message) return kInvalidArgument;
     if (std::strcmp(message->getMessageID(), kMsgPoll) == 0) {
+        freeRetired();
         int64 count = 0;
         if (message->getAttributes()) message->getAttributes()->getInt("count", count);
         const int n = std::clamp(static_cast<int>(count), 0, Telemetry::kSlots);
@@ -225,6 +271,26 @@ tresult PLUGIN_API RackProcessor::notify(IMessage* message) {
         int64 id = -1;
         if (message->getAttributes()) message->getAttributes()->getInt("id", id);
         pendingAction_.store(static_cast<int>(id), std::memory_order_release);
+        return kResultOk;
+    }
+    if (std::strcmp(message->getMessageID(), kMsgAudio) == 0) {
+        const void* l = nullptr;
+        const void* r = nullptr;
+        uint32 nl = 0, nr = 0;
+        IAttributeList* a = message->getAttributes();
+        if (a && a->getBinary("l", l, nl) == kResultOk && a->getBinary("r", r, nr) == kResultOk && l && r && nl == nr && nl >= sizeof(float)) {
+            freeRetired();
+            auto* c = new AuditionClip;
+            c->l.assign(static_cast<const float*>(l), static_cast<const float*>(l) + nl / sizeof(float));
+            c->r.assign(static_cast<const float*>(r), static_cast<const float*>(r) + nr / sizeof(float));
+            delete pendingClip_.exchange(c, std::memory_order_acq_rel); // a clip the audio thread never took
+        }
+        return kResultOk;
+    }
+    if (std::strcmp(message->getMessageID(), kMsgTransport) == 0) {
+        int64 cmd = -1;
+        if (message->getAttributes()) message->getAttributes()->getInt("cmd", cmd);
+        transport_.store(static_cast<int>(cmd), std::memory_order_release);
         return kResultOk;
     }
     return AudioEffect::notify(message);

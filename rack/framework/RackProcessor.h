@@ -16,6 +16,13 @@ namespace hem::rack {
 inline constexpr const char* kMsgPoll = "HEMRackPoll";     // controller -> processor (UI thread): send telemetry
 inline constexpr const char* kMsgSnap = "HEMRackSnap";     // processor -> controller: binary "data" = float[n]
 inline constexpr const char* kMsgAction = "HEMRackAction"; // controller -> processor: int "id"
+inline constexpr const char* kMsgAudio = "HEMRackAudio";   // controller -> processor: binary "l", "r" (float, host rate)
+inline constexpr const char* kMsgTransport = "HEMRackTransport"; // controller -> processor: int "cmd" (0 pause, 1 play, 2 rewind, 3 unload)
+
+// An audio file the faceplate loaded to audition through the plugin (replaces the track's input while playing).
+struct AuditionClip {
+    std::vector<float> l, r;
+};
 
 class RackProcessor : public Steinberg::Vst::AudioEffect {
 public:
@@ -62,6 +69,15 @@ private:
     float bypassMix_ = 0.0f;                        // 0 = engine, 1 = dry
     Telemetry telemetry_;
     std::vector<float> snap_;
+    // audition player: clips are made / freed on the message thread, the audio thread only swaps pointers
+    std::atomic<AuditionClip*> pendingClip_{nullptr};
+    std::atomic<AuditionClip*> retiredClip_{nullptr};
+    AuditionClip* clip_ = nullptr;          // audio thread
+    std::atomic<int> transport_{-1};
+    bool playing_ = false;
+    std::size_t playPos_ = 0;
+    std::vector<std::vector<float>> audIn_;
+    void freeRetired();
 };
 
 } // namespace hem::rack

@@ -5,7 +5,12 @@
 
 #include "public.sdk/source/vst/vstguieditor.h"
 #include "vstgui/lib/cframe.h"
+#include "vstgui/lib/cfileselector.h"
 #include "vstgui/lib/cvstguitimer.h"
+
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 using namespace Steinberg;
 using namespace Steinberg::Vst;
@@ -42,6 +47,7 @@ public:
         frame->open(parent, type);
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer*) {
             ctl_->poll(Telemetry::kSlots);
+            if (noteTicks_ > 0 && --noteTicks_ == 0) note_.clear(); // messages fade after ~4 s
             if (plate_) plate_->tickAll();
         }, 33);
         return true;
@@ -67,7 +73,84 @@ public:
     }
     void endEdit(int p) override { ctl_->endEdit(static_cast<ParamID>(p)); }
     void action(int id) override { ctl_->sendAction(id); }
+
+    // studio bar
+    void savePresetFile() override {
+        const std::string text = presetText();
+        choose(CNewFileSelector::kSelectSaveFile, "Save preset", "HEM preset", "hempreset", [this, text](const std::string& path) {
+            std::ofstream f(utf8Path(path), std::ios::binary);
+            f << text;
+            note(f ? "PRESET SAVED" : "COULD NOT SAVE THE PRESET");
+        });
+    }
+    void loadPresetFile() override {
+        choose(CNewFileSelector::kSelectFile, "Load preset", "HEM preset", "hempreset", [this](const std::string& path) {
+            std::ifstream f(utf8Path(path), std::ios::binary);
+            std::stringstream ss;
+            ss << f.rdbuf();
+            note(applyPresetText(ss.str()) ? "PRESET LOADED" : "NOT A PRESET FOR THIS PLUGIN");
+        });
+    }
+    void loadAudio() override {
+        choose(CNewFileSelector::kSelectFile, "Load audio to play through the plugin", "WAV audio", "wav", [this](const std::string& path) {
+            std::string err;
+            if (ctl_->loadAudio(path, err)) {
+                note("");
+                ctl_->transport(1);
+            } else {
+                note("LOAD FAILED: " + err);
+            }
+        });
+    }
+    void transport(int cmd) override {
+        if (!ctl_->hasAudio()) {
+            if (cmd == 1) loadAudio();
+            return;
+        }
+        ctl_->transport(cmd);
+    }
+    void exportAudio(bool delta) override {
+        if (!ctl_->hasAudio()) {
+            note("LOAD AUDIO FIRST, THEN EXPORT");
+            return;
+        }
+        std::string name = ctl_->audioName();
+        const auto dot = name.rfind('.');
+        if (dot != std::string::npos) name.resize(dot);
+        std::string plugin = ctl_->info().name;
+        for (char& ch : plugin)
+            if (ch == ' ') ch = '_';
+        choose(CNewFileSelector::kSelectSaveFile, "Export processed audio", "WAV audio", "wav", [this, delta](const std::string& path) {
+            std::string err;
+            note(ctl_->startExport(path, delta, err) ? "" : "EXPORT FAILED: " + err);
+        }, name + "_" + plugin + ".wav", ctl_->audioDir());
+    }
+    std::string audioName() const override { return ctl_->audioName(); }
+    std::string statusText() const override {
+        const std::string e = ctl_->exportStatus();
+        return note_.empty() ? e : note_;
+    }
 private:
+    void note(const std::string& s) { note_ = s; noteTicks_ = s.empty() ? 0 : 120; }
+    template <class F>
+    void choose(CNewFileSelector::Style style, const char* title, const char* desc, const char* ext, F done,
+                const std::string& defName = {}, const std::string& dir = {}) {
+        if (!frame) return;
+        CNewFileSelector* sel = CNewFileSelector::create(frame, style);
+        if (!sel) return;
+        sel->setTitle(title);
+        const CFileExtension fe(desc, ext);
+        sel->addFileExtension(fe);
+        sel->setDefaultExtension(fe);
+        if (!defName.empty()) sel->setDefaultSaveName(defName.c_str());
+        if (!dir.empty()) sel->setInitialDirectory(dir.c_str());
+        sel->run([done](CNewFileSelector* s) {
+            if (s->getNumSelectedFiles() > 0 && s->getSelectedFile(0)) done(std::string(s->getSelectedFile(0)));
+        });
+        sel->forget();
+    }
+    std::string note_;
+    int noteTicks_ = 0;
     RackController* ctl_;
     double height_ = kFrameH;
     Plate* plate_ = nullptr;

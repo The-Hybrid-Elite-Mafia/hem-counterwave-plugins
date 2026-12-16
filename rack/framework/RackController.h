@@ -6,6 +6,12 @@
 
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
+#include "RackWav.h"
+
+#include <atomic>
+#include <mutex>
+#include <string>
+#include <thread>
 #include <vector>
 
 namespace hem::rack {
@@ -21,15 +27,34 @@ public:
     Steinberg::tresult PLUGIN_API setComponentState(Steinberg::IBStream* state) override;
     Steinberg::IPlugView* PLUGIN_API createView(Steinberg::FIDString name) override;
     Steinberg::tresult PLUGIN_API notify(Steinberg::Vst::IMessage* message) override;
+    Steinberg::tresult PLUGIN_API terminate() override;
 
     const PluginInfo& info() const { return info_; }
     float tele(int slot) const { return (slot >= 0 && slot < static_cast<int>(tele_.size())) ? tele_[static_cast<std::size_t>(slot)] : 0.0f; }
     void poll(int count);
     void sendAction(int id);
+
+    // faceplate studio bar: audition a WAV through the plugin, render it to a file with the current settings
+    bool loadAudio(const std::string& path, std::string& err);
+    void transport(int cmd);                    // 0 pause, 1 play, 2 rewind
+    bool hasAudio() const { return !src_.l.empty(); }
+    std::string audioName() const { return srcName_; }
+    std::string audioDir() const { return srcDir_; }
+    // renders the loaded file through a fresh engine on a worker thread; delta = also write what the plugin changed
+    bool startExport(const std::string& path, bool delta, std::string& err);
+    std::string exportStatus() const;           // "" when idle
 private:
+    void exportJob(std::string path, bool delta, std::vector<double> plain);
     const PluginInfo& info_;
     std::vector<float> tele_;
     int knownLatency_ = -1;
+    WavAudio src_;
+    std::string srcName_, srcDir_;
+    std::thread exp_;
+    std::atomic<bool> expBusy_{false};
+    std::atomic<float> expProgress_{0.0f};
+    mutable std::mutex expMx_;
+    std::string expMsg_;
 };
 
 } // namespace hem::rack
