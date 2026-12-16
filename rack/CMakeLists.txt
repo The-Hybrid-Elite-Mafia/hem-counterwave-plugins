@@ -98,6 +98,10 @@ hem_rack_plugin(Sub808Architect sub808
   CORE ${RACK_DIR}/plugins/sub808/Sub808Params.cpp ${RACK_DIR}/plugins/sub808/Sub808Engine.cpp
   TEST ${RACK_DIR}/tests/test_sub808.cpp)
 
+hem_rack_plugin(TransientShaper transient
+  CORE ${RACK_DIR}/plugins/transient/TransientParams.cpp ${RACK_DIR}/plugins/transient/TransientEngine.cpp
+  TEST ${RACK_DIR}/tests/test_transient.cpp)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
