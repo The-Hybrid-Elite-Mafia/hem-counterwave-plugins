@@ -3,10 +3,10 @@
 #pragma once
 
 #define RACK_MAJOR 0
-#define RACK_MINOR 4
+#define RACK_MINOR 5
 #define RACK_PATCH 0
-#define RACK_VERSION_STR "0.4.0"
-#define RACK_FULL_VERSION_STR "0.4.0.1"
+#define RACK_VERSION_STR "0.5.0"
+#define RACK_FULL_VERSION_STR "0.5.0.1"
 
 #define stringCompanyName "Hybrid Elite Mafia"
 #define stringCompanyWeb ""

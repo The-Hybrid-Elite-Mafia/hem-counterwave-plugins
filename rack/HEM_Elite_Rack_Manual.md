@@ -7,12 +7,13 @@ really works. This one manual covers all of them.
 LevelPilot.
 **Batch 2 (0.3.0):** Compressor, VCA Compressor, Optical Compressor, Tube Compressor, Analog Tube Saturator,
 Stereo Delay, Reverb.
-**Batch 3 (new in 0.4.0):** EQ 6-Band, Dynamic EQ 6-Band, Dynamic EQ 8, Tube Preamp, Vocal Doubler, ThroatShift,
-Lead Suite. More plates follow in later batches, and each gets its chapter here.
+**Batch 3 (0.4.0):** EQ 6-Band, Dynamic EQ 6-Band, Dynamic EQ 8, Tube Preamp, Vocal Doubler, ThroatShift,
+Lead Suite.
+**Batch 4 (new in 0.5.0):** Stereo Phase Lab, S.I.P.A, V.P.R.A, VoiceCircuit Channel, VoiceCircuit Resynth,
+AirEmber, BandCouncil. More plates follow in later batches, and each gets its chapter here.
 
-**New in version 0.4.0:** the seven batch-3 plugins (chapters 15-21). Each batch comes in its own zip
-(`HEM_Elite_Rack_Batch1_win.zip`, `..._Batch2_win.zip`, `..._Batch3_win.zip`) so the downloads stay small; install
-all of them.
+**New in version 0.5.0:** the seven batch-4 plugins (chapters 22-28). Each batch comes in its own zip
+(`HEM_Elite_Rack_Batch1_win.zip` up to `..._Batch4_win.zip`) so the downloads stay small; install all of them.
 
 **Since version 0.2.0:** every plate uses photoreal 3D controls (knobs, faders, buttons, lights and VU meters
 rendered in Blender), a double-resolution frame that stays sharp on 4K and 200 % screens, and smoky glass with the
@@ -32,7 +33,7 @@ Open `INSTALL_PROMPT_FOR_PC_CLAUDE.md` (it comes with the zip), copy all of it, 
 PC and send it. Say yes when Windows asks "allow changes". Then do the "find them in your DAW" step below.
 
 ### By hand
-1. Unzip `HEM_Elite_Rack_Batch1_win.zip` and `HEM_Elite_Rack_Batch2_win.zip`.
+1. Unzip every `HEM_Elite_Rack_Batch<N>_win.zip`.
 2. Copy every `HEM_....vst3` folder into `C:\Program Files\Common Files\VST3`.
    Windows asks for permission; click **Continue**.
 3. Open your DAW and let it find the new plugins (next section).
@@ -48,8 +49,8 @@ PC and send it. Say yes when Windows asks "allow changes". Then do the "find the
 | **Studio One** | **Options > Locations > VST Plug-ins > Reset Blocklist**, then restart. They appear under **Effects > Hybrid Elite Mafia**. |
 
 ### Side-chain plugins
-MixBond, Transient Shaper, LevelPilot, the Sub-Bass & 808 Architect, the Compressor, the VCA Compressor and the
-Optical Compressor have a second input called **side-chain**:
+MixBond, Transient Shaper, LevelPilot, the Sub-Bass & 808 Architect, the Compressor, the VCA Compressor, the
+Optical Compressor, Dynamic EQ 8, ThroatShift, VoiceCircuit Resynth and BandCouncil have a second input called **side-chain**:
 another track (usually the kick or the beat) can control them.
 - **FL Studio:** on the track you want to feed in, right-click the send knob to the target mixer track and choose
   **Sidechain to this track only**. Then, in the plugin's wrapper menu, under **Processing**, set the input port of
@@ -487,6 +488,133 @@ THRESHOLD until the GR needle moves 3-6 dB on loud words and set OUTPUT so the l
 | **DE-ESSER**: FREQ 6-12 kHz, AMOUNT | Tames the "s" sounds; AMOUNT 0 = off. The REDUCTION meter shows how much it is taking. |
 | **SATURATION**: DRIVE, TAPE / TUBE / ANALOG / SOLID | DRIVE 0 = clean. TAPE (soft, smooth top), TUBE (warm), ANALOG (gentle), SOLID (edgy). The level stays about the same as you drive. |
 | **BYPASS**, **A / B** (bottom bar) | Hear the untouched vocal; compare two settings. About 0.7 ms delay. |
+
+### 22. Stereo Phase Lab
+**For:** quick stereo fixes: width, mono low end, left/right balance and flipped or swapped channels.
+**Quick start:** **Mix Bus Safe Wide** or **Wide Hats**. Press **MONO** now and then to check nothing disappears.
+
+| Control | What it does |
+|---|---|
+| **WIDTH** 0-200 % | 100 % = as recorded. 0 = mono, 200 = twice as wide. |
+| **MONO BASS** + **ENABLE** 20-500 Hz | Everything below this sits dead centre (808s and kicks stay solid on phones and clubs). 120 Hz is a good start. |
+| **BALANCE** | Leans the whole sound left or right without a level jump. |
+| **INVERT L / INVERT R** | Flips one side upside down (fixes a mic wired backwards). |
+| **SWAP L/R** | Left becomes right. |
+| **MONO** | Listen in mono. |
+| **OUTPUT** ±24 dB | Level out. |
+| Meters | Input and output level, the **correlation** meter (+1 = mono, 0 = wide, below 0 = phase trouble: it will thin out in mono) and the goniometer (a dot cloud: tall and thin = mono, wide = stereo, flat sideways = out of phase). |
+
+### 23. S.I.P.A (Stereo Image & Phase Architect)
+**For:** deep stereo work on a mix or a stem: width, phase, depth and mono-safe shine.
+**Quick start:** **Bigger Mix**, **Cleaner Low End**, **Vocal Centre Lock**. Watch the correlation bar stay above 0.
+
+| Control | What it does |
+|---|---|
+| **WIDTH** 0-200 % | Side level. 100 % = as it is. |
+| **PAN LAW** ±6 dB | How the middle changes as you widen: -3 keeps loudness even, 0 = no change. |
+| **CENTER FOCUS** | Keeps the 200 Hz-5 kHz part (lead vocal, snare) in the middle while the rest gets wider. |
+| **DEPTH** | A tiny 12 ms echo on the sides only: front-to-back space that disappears in mono. |
+| **MONO BASS** 0-300 Hz | Below this is mono. 0 = off. |
+| **PHASE CONTROL**: NORMAL / INVERT L / INVERT R / SWAP L/R | Fixes the recording first. |
+| **PHASE ROTATE** ±180° | Turns one side's phase against the other at every frequency. Fixes two mics that fight. |
+| **STEREO MODE**: STEREO / MID / SIDE / SIDE ONLY / MONO + **MID/SIDE BALANCE** | Listen to the middle, the sides, or lean between them. |
+| **HARMONIC WIDTH** | Adds width from the top-end harmonics that cancels out in mono (mono-safe). |
+| **AIR ENHANCE** | Adds shine at 10 kHz, more on the sides than the middle. |
+| **HPF SIDE / LPF SIDE** | Filter only the sides (20 Hz / 20 kHz = off). |
+| **DYNAMIC WIDTH** | Opens up narrow parts and calms over-wide parts on its own. |
+| **MONO CHECK**, **OUTPUT**, **OUTPUT TRIM**, **BYPASS** | Mono listen, level, level, the untouched sound. |
+| **FIELD VIEW** VECTOR / POLAR / CORRELATION, **SCOPE VIEW** LEFT / BOTH / RIGHT | Only change the screens. |
+
+### 24. V.P.R.A (Vocal Presence & Resonance Architect)
+**For:** making a vocal sit forward and clear, and finding and removing harsh ringing notes automatically.
+**Quick start:** **Clean Dry Close-Mic Lead**, **Harsh Note Tamer**, **Boxy Room Fix**. Then set OUTPUT to match BYPASS.
+
+| Control | What it does |
+|---|---|
+| **LOW CUT** 20-300 Hz | Removes rumble (20 Hz = off). |
+| **BODY**, **MUD CONTROL**, **PRESENCE**, **BRIGHTNESS**, **AIR** | The vocal tone: chest, boxiness cut, forwardness, bite, shine. |
+| **EQ FOCUS** VOCAL / MUSIC / CUSTOM | Which frequencies those five knobs use. CUSTOM = drag the dots on the curve screen. |
+| **RESONANCE CONTROL**: MODE NARROW / DYNAMIC / BROAD, FREQ, Q, AMOUNT | A cut at one spot. DYNAMIC only cuts when that spot pokes out. |
+| **DE-RESONATE**: OFF / INTELLIGENT / AGGRESSIVE, FREQ, Q, AMOUNT | Hunts for the most ringing note around FREQ and puts a moving notch on it. AGGRESSIVE finds more and cuts deeper. |
+| **SATURATION**: CLEAN / WARM / RICH, DRIVE, MIX | Warmth and grit; the level stays about the same. |
+| **STEREO IMAGE** MONO / NATURAL / WIDE, **WIDTH**, **CENTER** | Stereo spread; CENTER keeps the voice's middle frequencies centred. |
+| **PROCESSING MODE** NATURAL / MODERN / AGGRESSIVE | Makes every tone move bigger and the automatic parts faster. |
+| **OUTPUT**, **BYPASS** | Level; the untouched vocal (32 samples delay, lined up by the DAW). |
+| **ANALYZER VIEW** LIVE / AVG / PEAK, **RESONANCE MAP** BODY / PRESENCE / AIR | Only change the screens. |
+
+### 25. VoiceCircuit Channel
+**For:** a whole vocal channel: gate, tuning, compressor, de-esser, EQ, saturation, air, space and effects.
+**Quick start:** **Clean Dry Close-Mic Lead**, **Rap Lead Punch**, **Country Warm Lead**, **Hard Tune Major**.
+
+| Control | What it does |
+|---|---|
+| **INPUT** | Level in. |
+| **GATE** THRESHOLD, ATTACK, RELEASE | Quiets noise between lines (all the way down = off). |
+| **PITCH**, **FORMANT** ±12 st, **LINK**, **PITCH MIX** | Move the voice up or down; FORMANT changes the voice size; LINK moves both together. |
+| **KEY**, **SCALE**, **RANGE**, **REFERENCE** 430-450 Hz | Tuning: SCALE OFF = no tuning. RANGE = low / mid / high voice. REFERENCE = what "A" is (440 normal). |
+| **COMPRESSOR** THRESHOLD, RATIO, GAIN | Evens out the level; GAIN is the makeup. |
+| **DE-ESSER** FREQ, THRESHOLD, RANGE | Tames the "s" sounds. RANGE 0 = off. |
+| **EQ** LOW (120 Hz), HIGH (8 kHz) | Bass and treble shelves. |
+| **BODY**, **PRESENCE**, **CLARITY** | Chest, forwardness, and a boxiness cleaner. |
+| **SATURATION** DRIVE, TONE, MIX | Warm grit (DARK to BRT tone). |
+| **AIR** AMOUNT, FREQ, MIX | Shine on top. |
+| **DEPTH**, **WIDTH** | Small-room space and stereo spread. |
+| **FX**: CHORUS / DELAY / REVERB, RATE, TIME, MIX | One effect at a time. MIX starts at 0. |
+| **OUTPUT**, **ACTIVE**, **BYPASS** | Level; ACTIVE off = mute; the untouched vocal (about 35 ms delay, lined up by the DAW). |
+
+### 26. VoiceCircuit Resynth (vocoder + synth)
+**For:** robot voices, talk-box leads, vocoder choirs and synth pads played by your voice.
+**Quick start:** **Classic Robot**, **Talkbox Lead**, **Daft Choir**. Sing or rap into it. Notes follow your voice
+by themselves (AUTO), or play MIDI notes into it (set NOTE SOURCE to MIDI; in FL use a MIDI Out channel or route
+the piano roll to the plugin). The on-screen keyboard plays notes too.
+
+| Control | What it does |
+|---|---|
+| **VOICE**: SOURCE MIC / SIDECHAIN, GATE, GAIN | Which input is the voice, noise gate, level. |
+| **CARRIER**: INTERNAL / EXTERNAL, DRIVE, GAIN | What the voice "plays": the built-in synth, or another track on the side-chain. |
+| **NOTES**: SOURCE MIDI / AUTO, MIN NOTE, TOLERANCE, CORRECTION, LOCK | AUTO follows your pitch. MIN NOTE ignores anything lower. TOLERANCE stops wobble between notes. CORRECTION snaps to the scale. LOCK holds the last notes. |
+| **ROOT**, **SCALE**, **CUSTOM** map | The key; CUSTOM lets you switch single notes on/off. |
+| **HARMONY** | Adds a 3rd and 5th above. |
+| **ARP** ON, RANGE, DIRECTION, RATE, SYNC | Plays the notes one by one; SYNC follows the song tempo. |
+| **ENGINE A / B**: ON, OSC X (wave), OSC Y (noise), CHARACTER, HARMONICS, COARSE, FINE, UNISON 1-7, SPREAD, FILTER, RESO, GAIN | Two 8-voice synths. A TO MIX / B TO MIX, ROUTING PARALLEL or SERIES. |
+| **FORMANT** FOCUS, SHIFT, SPEED, DYNAMICS, PAN, GAIN; **BANDS** 16/24/32 | How clear the words are; more bands = clearer. SHIFT changes the voice size. |
+| **MIXER**: VOICE, SYNTH, PROCESSED (each with TONE), **LIMITER** | Blend the dry voice, raw synth and vocoded sound. The limiter stops overs. |
+| **BREATH**, **CLARITY**, **MIX**, **OUTPUT** | Lets breaths and "s" sounds through, sharpens words, wet/dry, level. |
+| **FX RACK**: CHORUS, DELAY (SYNC), REVERB, DRIVE, each with ON and its knobs | Effects after the vocoder. |
+| **MIDI OUT**, **BYPASS** | Sends the played notes on to another instrument; the untouched input. |
+
+### 27. AirEmber (aural exciter)
+**For:** adding shine and sparkle with new harmonics, not just treble. Great on vocals, banjo, fiddle and hats.
+**Quick start:** **Vocal Presence**, **Air & Sparkle**, **Banjo Bite**, **Hi-Hat Shine**.
+
+| Control | What it does |
+|---|---|
+| **INPUT** ±18 dB | Level into the exciter (more = more harmonics). |
+| **EXCITATION MIX** 0-10 | How much new sparkle is added. 0 = nothing. |
+| **OUTPUT** ±18 dB | Level out. |
+| **ROUTING** TONE PASS / BLEND A / BLEND B / EFFECT ONLY | Three exciter colours (bright and gentle, warm and low, hard and edgy). EFFECT ONLY = only the sparkle, for an aux/send track. |
+| **VU SOURCE** INPUT / EXCITATION / OUTPUT, **CALIBRATION** | What the VU meter shows and how hot it reads. |
+| **CLIP** lamp + **RESET** | Lights when the output went over 0 dB. |
+| **NOISE ON** + **NOISE LEVEL**, **HUM** OFF / 50 / 60 | Vintage tape hiss and mains hum, for an old-gear feel. Off by default. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 28. BandCouncil (six-band dynamics)
+**For:** controlling the level of each part of the sound on its own: tame mud, smooth harsh hats, glue a mix.
+**Quick start:** **Studio Clean**, **Vocal De-Mud**, **Banjo & Fiddle Tamer**, **Hi-Hat Smoother**, **Mix Bus Glue**.
+Every THRESHOLD starts at 0 dB, so nothing happens until you lower one.
+
+| Control | What it does |
+|---|---|
+| **BAND 2-5** (the 4-way split): THRESHOLD, GAIN, RANGE, ATTACK, RELEASE | Each band squeezes only its own part (4:1). RANGE = the most it may take. GAIN = louder or quieter. |
+| **FREE 1 / FREE 6**: FREQ, Q + the same knobs | Two movable bands you can put anywhere (FREE 1 in the lows, FREE 6 in the highs). |
+| **BYPASS**, **SOLO**, **LISTEN** per band | Switch one band off, hear only that band, or hear what its detector hears. |
+| **SC** INT / EXT | EXT = another track (side-chain) drives that band. Classic: kick ducks the bass. |
+| **DETECTOR** FULL RANGE / BAND ONLY | Whether the band reacts to the whole sound or only its own part. |
+| **CROSSOVER**: LOW, MID, HIGH XOVER, XOVER Q | Where bands 2-5 split (200 Hz, 500 Hz, 2 kHz). Q above 0.71 overlaps the bands. |
+| **MASTER**: THRESHOLD, GAIN, RANGE, ATTACK, RELEASE, RELEASE MODE AUTO/MANUAL, BEHAVIOR SMOOTH/FAST, KNEE SOFT/HARD | A gentle compressor on everything after the bands. AUTO release lets go fast after a hit and slow after long loud parts. |
+| **OUTPUT** fader, meters, **CLIP** lamps + **R** reset | Level out. |
+| **MASTER BYPASS** | The untouched sound. |
+| Screen | The input spectrum; amber = the set curve, cyan = what it is doing right now. Drag the numbered dots. |
 
 ## Part 4. A good order on a vocal and on a mix
 

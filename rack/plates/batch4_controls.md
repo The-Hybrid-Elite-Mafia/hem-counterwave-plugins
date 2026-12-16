@@ -40,3 +40,16 @@ OUTPUT METER L/R | BYPASS, A/B, UNDO, REDO, PRESETS.
 INPUT meters (peak + RMS 300 ms) | goniometer (post-FX, M vertical / S horizontal) | CORRELATION meter + readout |
 WIDTH %, MONO BASS Hz, BALANCE %, OUTPUT dB | MONO BASS ENABLE, MONO, INVERT L, INVERT R, SWAP L/R |
 OUTPUT meters.
+
+## AirEmber - aural exciter (HEM AIREMBER.png)
+INPUT gain, EXCITATION MIX 0-10, OUTPUT gain, INPUT and OUTPUT VU, VU SOURCE INPUT / EXCITATION / OUTPUT, CALIBRATION,
+CLIP lamp + RESET, ROUTING TONE PASS / BLEND A / BLEND B / EFFECT ONLY (AUX), NOISE LEVEL 0-10, NOISE ON,
+HUM OFF / 50 / 60, MASTER BYPASS. Choices: the three routings are three exciter colours (corner 3k / 1.5k / 5k);
+EFFECT ONLY outputs only the added harmonics for an aux return.
+
+## BandCouncil - six-band dynamics (HEM BANDCOUNCIL.png)
+FREE 1 and FREE 6 floating bells (FREQ, Q) + BANDS 2-5 from a 4-way crossover. Each band: THRESHOLD, GAIN, RANGE,
+ATTACK, RELEASE, BYPASS, SOLO, SC INT/EXT, LISTEN, DETECTOR FULL RANGE / BAND ONLY, GR readout. CROSSOVER: LOW / MID /
+HIGH XOVER, XOVER Q. MASTER: THRESHOLD, GAIN, RANGE, ATTACK, RELEASE, RELEASE MODE AUTO / MANUAL, BEHAVIOR SMOOTH /
+FAST, KNEE SOFT / HARD. OUTPUT fader + L/R meters + CLIP lamps. MASTER BYPASS. Spectrum screen with static and
+dynamic curves. Choices: ratio fixed at 4:1 (the plate has no RATIO), SMOOTH = RMS, FAST = peak.
