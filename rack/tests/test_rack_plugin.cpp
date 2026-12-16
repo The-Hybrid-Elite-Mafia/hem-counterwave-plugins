@@ -205,7 +205,7 @@ TEST(rack_state_round_trip_and_parameter_text) {
     HostApplication host;
     RackController c(inf);
     CHECK(c.initialize(&host) == kResultOk);
-    CHECK(c.getParameterCount() == static_cast<int32>(inf.params.size()) + 1);
+    CHECK(c.getParameterCount() == static_cast<int32>(inf.params.size()) + 1 + (inf.midiLearn ? 128 : 0));
     s1.seek(0, IBStream::kIBSeekSet, nullptr);
     CHECK(c.setComponentState(&s1) == kResultOk);
     for (auto [i, v] : ch) CHECK_NEAR(c.getParamNormalized(static_cast<ParamID>(i)), v, 1e-12);

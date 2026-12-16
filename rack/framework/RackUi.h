@@ -81,6 +81,15 @@ public:
     // Factory presets. The "Custom" entry (if a plugin lists one) brings back what the user had before trying presets.
     void applyPreset(int i);
     void userEdited() { if (!applying_) lastPreset = -1; }
+    // a plugin's reaction to the user moving a control on the faceplate (not presets / undo / A-B / reset): e.g. a
+    // linked control that follows. Called after the edit with the control's previous plain value.
+    std::function<void(UiContext&, int p, double oldPlain)> onUserEdit;
+    void afterEdit(int p, double oldPlain) {
+        if (!onUserEdit || applying_ || restoring_ || inHook_) return;
+        inHook_ = true;
+        onUserEdit(*this, p, oldPlain);
+        inHook_ = false;
+    }
     int lastPreset = -1;
 
     // ---- studio bar (the bottom bar of the Elite Rack plates)
@@ -122,6 +131,7 @@ private:
     std::vector<double> snapshot_;
     std::vector<double> ab_[2];
     bool applying_ = false;
+    bool inHook_ = false;
 };
 
 // Base for every live view: tick() is called ~30 times a second and returns true when the view must redraw.

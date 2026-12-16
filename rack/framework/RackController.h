@@ -4,6 +4,7 @@
 
 #include "RackPlugin.h"
 
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include "public.sdk/source/vst/vsteditcontroller.h"
 
 #include "RackWav.h"
@@ -20,8 +21,17 @@ class RackController;
 // the faceplate window (RackEditor.cpp; tests link a stub that returns nullptr)
 Steinberg::IPlugView* makeRackEditor(RackController* c);
 
-class RackController : public Steinberg::Vst::EditControllerEx1 {
+class RackController : public Steinberg::Vst::EditControllerEx1, public Steinberg::Vst::IMidiMapping {
 public:
+    // MIDI LEARN plugins: CC 0-127 on any channel -> hidden parameter kMidiCcBase + cc
+    Steinberg::tresult PLUGIN_API getMidiControllerAssignment(Steinberg::int32 busIndex, Steinberg::int16 channel,
+                                                              Steinberg::Vst::CtrlNumber midiControllerNumber, Steinberg::Vst::ParamID& id) override;
+    OBJ_METHODS(RackController, EditControllerEx1)
+    DEFINE_INTERFACES
+        DEF_INTERFACE(Steinberg::Vst::IMidiMapping)
+    END_DEFINE_INTERFACES(EditControllerEx1)
+    REFCOUNT_METHODS(EditControllerEx1)
+
     explicit RackController(const PluginInfo& info) : info_(info) {}
     Steinberg::tresult PLUGIN_API initialize(Steinberg::FUnknown* context) override;
     Steinberg::tresult PLUGIN_API setComponentState(Steinberg::IBStream* state) override;

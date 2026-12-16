@@ -15,6 +15,8 @@ namespace hem::rack {
 
 class UiBuilder; // RackEditor.h (VSTGUI side only)
 
+inline constexpr uint32_t kMidiCcBase = 0x10000; // ParamID of MIDI CC 0 when PluginInfo::midiLearn
+
 struct PluginInfo {
     std::string name;                  // "HEM Parametric EQ"
     std::string category;              // VST3 sub-category string, e.g. "Fx|EQ"
@@ -25,6 +27,9 @@ struct PluginInfo {
     bool sidechain = false;            // second stereo input bus "Side-chain"
     bool midiIn = false;               // a MIDI input (event bus "MIDI In"): notes reach Engine::midiEvent()
     bool midiOut = false;              // a MIDI output (event bus "MIDI Out"): notes from Engine::midiOutEvent()
+    // MIDI LEARN: a MIDI input bus whose 128 controllers (CC 0-127, any channel) the controller maps (IMidiMapping) to
+    // hidden parameters kMidiCcBase + cc; their moves reach Engine::midiCC(cc, 0..1)
+    bool midiLearn = false;
     std::function<std::unique_ptr<Engine>()> makeEngine;
     void (*buildUi)(UiBuilder&) = nullptr;
     // the faceplate's HELP page: one line per entry ("" = blank line); also the source for the manual's quick guide

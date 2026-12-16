@@ -67,8 +67,10 @@ public:
     }
     void performEdit(int p, double n) override {
         userEdited();
+        const double old = plain(p);
         ctl_->setParamNormalized(static_cast<ParamID>(p), n);
         ctl_->performEdit(static_cast<ParamID>(p), n);
+        afterEdit(p, old);
     }
     void endEdit(int p) override { ctl_->endEdit(static_cast<ParamID>(p)); }
     void action(int id) override { ctl_->sendAction(id); }

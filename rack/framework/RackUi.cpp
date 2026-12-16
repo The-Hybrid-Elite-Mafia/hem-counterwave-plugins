@@ -125,7 +125,7 @@ void UiContext::restore(const std::vector<double>& v) {
 }
 
 void UiContext::recordUndo() {
-    if (restoring_ || applying_) return;
+    if (restoring_ || applying_ || inHook_) return; // a linked follow-up belongs to the user's own undo step
     auto v = current();
     if (!undo_.empty() && undo_.back() == v) return;
     undo_.push_back(std::move(v));

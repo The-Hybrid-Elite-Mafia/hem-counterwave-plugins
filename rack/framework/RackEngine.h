@@ -63,6 +63,8 @@ public:
     virtual void midiEvent(int /*offset*/, int /*note*/, float /*velocity*/, bool /*on*/) {}
     // audio thread, after process(): notes the engine wants to send (PluginInfo::midiOut), called until it returns false
     virtual bool midiOutEvent(int& /*offset*/, int& /*note*/, float& /*velocity*/, bool& /*on*/) { return false; }
+    // MIDI LEARN (PluginInfo::midiLearn): controller number 0-127 moved to value 0..1 (the last value of the block)
+    virtual void midiCC(int /*cc*/, double /*value*/) {}
 };
 
 } // namespace hem::rack

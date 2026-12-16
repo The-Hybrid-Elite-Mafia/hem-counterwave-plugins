@@ -48,7 +48,7 @@ tresult PLUGIN_API RackProcessor::initialize(FUnknown* context) {
     addAudioInput(STR16("Input"), SpeakerArr::kStereo);
     addAudioOutput(STR16("Output"), SpeakerArr::kStereo);
     if (info_.sidechain) addAudioInput(STR16("Side-chain"), SpeakerArr::kStereo, BusTypes::kAux, 0);
-    if (info_.midiIn) addEventInput(STR16("MIDI In"), 16);
+    if (info_.midiIn || info_.midiLearn) addEventInput(STR16("MIDI In"), 16);
     if (info_.midiOut) addEventOutput(STR16("MIDI Out"), 16);
     prepareEngine();
     return kResultOk;
@@ -131,6 +131,8 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
             ParamValue v = 0.0;
             if (pts > 0 && id <= static_cast<ParamID>(nParams_) && q->getPoint(pts - 1, off, v) == kResultTrue)
                 norm_[id].store(std::clamp(v, 0.0, 1.0), std::memory_order_relaxed);
+            else if (info_.midiLearn && pts > 0 && id >= kMidiCcBase && id < kMidiCcBase + 128 && q->getPoint(pts - 1, off, v) == kResultTrue)
+                engine_->midiCC(static_cast<int>(id - kMidiCcBase), std::clamp(v, 0.0, 1.0));
         }
     }
     applyChanged();
@@ -237,13 +239,16 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
         {
             int oi = -1;
             double ov = 0.0;
-            if (engine_->outputParam(oi, ov) && oi >= 0 && oi < nParams_ && data.outputParameterChanges) {
+            // several per slice (MIDI LEARN writes its map and the learned control together); capped so a busy engine can't spin
+            for (int guard = 0; guard < 32 && engine_->outputParam(oi, ov); ++guard) {
+                if (oi < 0 || oi >= nParams_) continue;
                 const double on = info_.params[static_cast<std::size_t>(oi)].toNorm(ov);
                 int32 qi = 0;
-                if (IParamValueQueue* q = data.outputParameterChanges->addParameterData(static_cast<ParamID>(oi), qi)) {
-                    int32 pi = 0;
-                    q->addPoint(done, on, pi);
-                }
+                if (data.outputParameterChanges)
+                    if (IParamValueQueue* q = data.outputParameterChanges->addParameterData(static_cast<ParamID>(oi), qi)) {
+                        int32 pi = 0;
+                        q->addPoint(done, on, pi);
+                    }
                 norm_[static_cast<std::size_t>(oi)].store(on, std::memory_order_relaxed);
                 applied_[static_cast<std::size_t>(oi)] = on;
             }

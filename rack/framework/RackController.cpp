@@ -58,8 +58,22 @@ tresult PLUGIN_API RackController::initialize(FUnknown* context) {
     const int n = static_cast<int>(info_.params.size());
     for (int i = 0; i < n; ++i) parameters.addParameter(new RackParameter(info_.params[static_cast<std::size_t>(i)], static_cast<ParamID>(i)));
     parameters.addParameter(STR16("Bypass"), nullptr, 1, 0, ParameterInfo::kCanAutomate | ParameterInfo::kIsBypass, static_cast<ParamID>(n));
+    if (info_.midiLearn)
+        for (int cc = 0; cc < 128; ++cc) {
+            char nm[32];
+            std::snprintf(nm, sizeof nm, "MIDI CC %d", cc);
+            String128 t{};
+            UString(t, 128).fromAscii(nm);
+            parameters.addParameter(t, nullptr, 0, 0, ParameterInfo::kIsHidden, static_cast<ParamID>(kMidiCcBase + static_cast<uint32_t>(cc)));
+        }
     tele_.assign(Telemetry::kSlots, 0.0f);
     return kResultOk;
+}
+
+tresult PLUGIN_API RackController::getMidiControllerAssignment(int32 busIndex, int16, CtrlNumber cc, ParamID& id) {
+    if (!info_.midiLearn || busIndex != 0 || cc < 0 || cc > 127) return kResultFalse;
+    id = static_cast<ParamID>(kMidiCcBase + static_cast<uint32_t>(cc));
+    return kResultTrue;
 }
 
 tresult PLUGIN_API RackController::setComponentState(IBStream* state) {

@@ -29,3 +29,4 @@
 4 HEM_AirEmber
 4 HEM_BandCouncil
 5 HEM_BassBeacon
+5 HEM_EchoForge
