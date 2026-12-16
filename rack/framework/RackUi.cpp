@@ -475,8 +475,18 @@ void Button::draw(CDrawContext* c) {
             d.extend(margin * k, margin * k);
             if (pressed_) d.offset(0, 1);
             skin::drawNine(c, b, d, inset, k);
-            if (on) plainText(c, d, text_, size_, CColor(8, 10, 14, 255), kCenterText, true);
-            else plainText(c, d, text_, size_, CColor(206, 212, 222, 255), kCenterText, true);
+            // white lettering on every button (Steve: dark text on a lit face reads as black), shrunk until it fits
+            // inside the face so it never runs onto the chrome rim
+            const CRect face = CRect(r).inset(std::min(r.getWidth(), r.getHeight()) * 0.16 + 2.0, 0).offset(0, pressed_ ? 1 : 0);
+            double fs = size_;
+            c->setFont(rackFont(fs, true));
+            while (fs > 7.0 && c->getStringWidth(text_.c_str()) > face.getWidth()) c->setFont(rackFont(fs -= 0.5, true));
+            if (on) {
+                plainText(c, CRect(face).offset(0, 1), text_, fs, CColor(0, 0, 0, 150), kCenterText, true); // drop shadow
+                plainText(c, face, text_, fs, CColor(255, 255, 255, 255), kCenterText, true);
+            } else {
+                plainText(c, face, text_, fs, CColor(206, 212, 222, 255), kCenterText, true);
+            }
             setDirty(false);
             return;
         }

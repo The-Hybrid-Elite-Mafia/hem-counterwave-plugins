@@ -495,7 +495,8 @@ void buildUi(UiBuilder& b) {
     b.power(kMixOn, 1270, cTop + 18, 24);
     b.knob(kMix, 1300, cTop + 110, 62, "DRY / WET", ks, false, "0", "100");
     b.valueBox(kMix, CRect(1265, cTop + 152, 1335, cTop + 178), 13.0);
-    b.knob(kMonoMaker, 1378, cTop + 92, 42, "MONO-MAKER", sm, false, "", "");
+    b.knob(kMonoMaker, 1378, cTop + 92, 42, "", sm, false, "", "");
+    b.label(CRect(1378 - 44, cTop + 92 - 21 - 28, 1378 + 40, cTop + 92 - 21 - 6), "MONO-MAKER", 11.5, col::label); // fits its column
     b.valueBox(kMonoMaker, CRect(1352, cTop + 120, 1418, cTop + 144), 12.5);
     b.knob(kMonoCutoff, 1378, cTop + 212, 42, "CUTOFF", sm, false, "", "");
     b.valueBox(kMonoCutoff, CRect(1352, cTop + 240, 1418, cTop + 264), 12.5);
