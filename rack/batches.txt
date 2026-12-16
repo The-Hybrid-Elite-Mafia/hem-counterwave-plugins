@@ -20,3 +20,4 @@
 3 HEM_TubePreamp
 3 HEM_VocalDoubler
 3 HEM_ThroatShift
+3 HEM_LeadSuite
