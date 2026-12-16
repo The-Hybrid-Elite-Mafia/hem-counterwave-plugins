@@ -168,6 +168,10 @@ hem_rack_plugin(DynEq8 dyneq8
   TEST ${RACK_DIR}/tests/test_dyneq8.cpp)
 target_include_directories(hem_rack_dyneq8_core PUBLIC ${RACK_DIR}/plugins/eqshared)
 
+hem_rack_plugin(TubePreamp tubepre
+  CORE ${RACK_DIR}/plugins/tubepre/TubePreampParams.cpp ${RACK_DIR}/plugins/tubepre/TubePreampEngine.cpp
+  TEST ${RACK_DIR}/tests/test_tubepre.cpp)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
