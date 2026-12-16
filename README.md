@@ -30,7 +30,7 @@ control. These use brand-new engines (the CounterWave engines only clean and rep
 | **HEM GraphicForge** | Ten-band graphic EQ (31 Hz-16 kHz, +-12 dB), ANALOG saturation, polarity, output trim, peak meters | 0 | Built and verified |
 | **HEM DepthMatrix** | Layered delay & reverb: 4 tape delays + 4 reverbs, routing matrix, 8-strip mixer | 0 | Built and verified |
 | **HEM ConsoleCore** | Console channel strip: preamp + THD, HP / LP, compressor, gate / expander, 4-band EQ, width, VU, side-chain | 0 | Built and verified |
-| HEM ChannelMatrix | Modular channel strip | - | Next |
+| **HEM ChannelMatrix** | Modular channel strip: PRE, EQ, dual-band dynamics, compressor, gate and a real VST3 INSERT slot in any order, MASTER, channel link | 0 + the insert's | Built and verified |
 
 ### HEM GraphicForge: how to use it
 
@@ -97,6 +97,41 @@ OUTPUT; drag a block onto another place to reorder them).
 - All 44 sound controls are proved wired through a simulated host (VU SOURCE proved silent: it only picks the meter).
   Default load peaks well under 0 dBFS, MASTER BYPASS = the input bit for bit, about 1.5 % of one core, nothing
   allocates on the audio thread.
+
+### HEM ChannelMatrix: how to use it
+
+Signal flow: **INPUT** fader, then six modules left to right in the coloured tabs (PRE, EQ, DUAL DYNAMICS, COMPRESSOR,
+GATE, INSERT by default; drag a tab onto another place to reorder, 720 orders), then **MASTER** (WIDTH, LIMITER, OUTPUT).
+
+- **Every module**: power button = **ENABLE** (dark = skipped, no CPU); **EXPAND** = make it the CURRENT module (click its
+  tab does the same; the arrows at the ends of the tab row move the CURRENT module); **STEREO / DUAL / M/S** (DUAL =
+  left and right dynamics work on their own, so it is greyed on PRE, EQ and INSERT).
+- **PRE**: SATURATION amount + ODD / EVEN / DENSE / EXTREME, **HP** and **LP** (fully left / right = OFF), **SLOPE** 6-24 dB
+  per octave, **RESONANCE**, **LOW BUMP** off / +2 / +4 dB.
+- **EQ**: four bands with FREQ, GAIN (+-18 dB), Q; LOW / HIGH SHELF or BELL, LOW-MID / HIGH-MID WIDE, NARROW or PARAM.
+- **DUAL DYNAMICS**: BAND 1 (lows below FREQ) and BAND 2 (highs above FREQ), each COMP / EXPAND / LIMIT at THRESH with
+  OUTPUT, a GR meter and a headphone LISTEN button.
+- **COMPRESSOR**: THRESHOLD, RATIO, ATTACK, RELEASE, MIX (parallel), OUTPUT, CHARACTER VCA / FET / OPT / SOFT, SIDECHAIN
+  filter LOW SHELF / BELL / HP with FREQ and Q, LISTEN.
+- **GATE**: GATE or EXPAND, THRESHOLD (opens), CLOSE (shuts; the mockup's third knob), FLOOR, ATTACK, RELEASE, SC HP /
+  SC LP filters with their FREQ knobs, LISTEN, LINK (listens through the compressor's side-chain filter).
+- **INSERT**: pick any VST3 effect installed on the computer (the list comes from the standard VST3 folders; SCAN looks
+  again). It runs inside the strip with its own latency reported to the host; click the INSERT screen to open its own
+  window (Windows). DRY/WET + MIX blends it, SIDECHAIN MAIN / EXT, LISTEN = hear only what it changes. The inserted
+  plug-in and its settings are saved with the project; a missing plug-in is named on the screen instead of failing.
+- **MASTER**: WIDTH 0-200 %, MONITOR STEREO / MONO / L / R / M / S, LIMITER (-0.3 dBFS ceiling), POLARITY, INPUT and
+  OUTPUT faders (+18 .. -24 dB, bottom = silent), the output meter (the top mark is 0 dBFS; held peaks until PEAK RESET),
+  VU with IN / OUT / GR source and **VU CAL** (the mockup's unlabelled knob), MASTER BYPASS (lit = processing).
+- **CHANNEL LINK** (bottom row): every ChannelMatrix open in the same program gets a CH number. LINK + GROUP A-D ties
+  channels together live; LINK SCOPE (ALL, EQ, DYN, GATE, COMP, INSERT), EXCLUDE SIDECHAIN and FOCUS CURRENT / ALL pick
+  what follows. **COPY** FROM / TO copies once (this channel's scope decides what). **EXT SIDECHAIN**: KEY SOURCE INT /
+  EXT, CHANNEL L+R / L / R / M / S, key HP (100 Hz) and LP (8 kHz). The four tabs open help pages.
+- **PRESETS**: 10 factory (Studio Clean, 808 Sub Control, Banjo Pop, Fiddle Silk, Harmonica Smooth, Slide Guitar Glide,
+  Trap Hat Shine, Lead Vocal Forward, Bagpipe Tame, Mix Bus Glue), click the name for the list, **SAVE**
+  (`%APPDATA%\HEM\ChannelMatrix\Presets`), **A / B**, **UNDO / REDO** (64 steps), **HELP**.
+- All 85 controls are proved wired through a simulated host with a real VST3 (HEM GraphicForge) in the INSERT: 82 change
+  the sound exactly as the engine does, 3 only change meters or routing. MASTER BYPASS = the input bit for bit; the
+  insert's latency (HEM Sibilance Zero, 5119 samples) is reported and the dry path is aligned with it.
 
 ## HEM Analysis Meters: how to use it
 

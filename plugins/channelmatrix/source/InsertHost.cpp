@@ -546,6 +546,7 @@ struct InsertEditorWindow::Impl final : public IPlugFrame {
     }
 };
 
+InsertEditorWindow::InsertEditorWindow() = default;
 InsertEditorWindow::~InsertEditorWindow() { close(); }
 
 bool InsertEditorWindow::open(HostedInsert& insert, void* ownerWindow, const std::string& title) {
@@ -615,6 +616,7 @@ void InsertEditorWindow::close() {
 bool InsertEditorWindow::isOpen() const noexcept { return impl_ && impl_->hwnd; }
 #else
 struct InsertEditorWindow::Impl {};
+InsertEditorWindow::InsertEditorWindow() = default;
 InsertEditorWindow::~InsertEditorWindow() = default;
 bool InsertEditorWindow::open(HostedInsert&, void*, const std::string&) { return false; }
 void InsertEditorWindow::close() { impl_.reset(); }

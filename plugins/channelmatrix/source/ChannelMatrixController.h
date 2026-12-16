@@ -30,6 +30,7 @@ public:
 
     // ---- UI-thread helpers used by the faceplate
     void edit(Steinberg::Vst::ParamID id, double normalized); // begin / perform / end, like a knob move (follows CHANNEL LINK)
+    void perform(Steinberg::Vst::ParamID id, double normalized); // one step of a drag inside begin / end edit (follows CHANNEL LINK)
     double value(Steinberg::Vst::ParamID id) const { return const_cast<ChannelMatrixController*>(this)->getParamNormalized(id); }
     Snapshot snapshot() const;
     void applySnapshot(const Snapshot& s);

@@ -126,7 +126,10 @@ private:
 // The hosted plug-in's own editor in a window of its own (Windows). Elsewhere open() returns false.
 class InsertEditorWindow {
 public:
+    InsertEditorWindow();
     ~InsertEditorWindow();
+    InsertEditorWindow(const InsertEditorWindow&) = delete;
+    InsertEditorWindow& operator=(const InsertEditorWindow&) = delete;
     bool open(HostedInsert& insert, void* ownerWindow, const std::string& title);
     void close();
     bool isOpen() const noexcept;

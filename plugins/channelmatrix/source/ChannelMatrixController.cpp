@@ -221,6 +221,13 @@ void ChannelMatrixController::edit(ParamID id, double v) {
     linkOut(id, v);
 }
 
+void ChannelMatrixController::perform(ParamID id, double v) {
+    v = std::clamp(v, 0.0, 1.0);
+    setParamNormalized(id, v);
+    performEdit(id, v);
+    linkOut(id, v);
+}
+
 Snapshot ChannelMatrixController::snapshot() const {
     Snapshot s{};
     for (int i = 0; i < kSnapshotParams; ++i) s[static_cast<std::size_t>(i)] = value(static_cast<ParamID>(i));
