@@ -1,0 +1,93 @@
+# HEM Elite Rack - every Plate Vault plate as its own VST3, all on Steve's blank crown frame.
+# Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#
+# framework/      shared processor / controller / faceplate kit + DSP blocks (written from scratch for the rack)
+# plugins/<name>/ <Name>Params.* (parameter table, presets), <Name>Engine.* (DSP), <Name>Plugin.cpp (ids + faceplate)
+# tests/          engine tests per plugin + one generic VST3-level test every plugin runs
+
+set(RACK_DIR ${CMAKE_CURRENT_SOURCE_DIR})
+set(HEM_RACK_PLUGINS "" CACHE INTERNAL "")
+set(HEM_RACK_TESTS "" CACHE INTERNAL "")
+
+add_library(hem_rack_dsp INTERFACE)
+target_include_directories(hem_rack_dsp INTERFACE ${RACK_DIR}/framework ${RACK_DIR}/framework/dsp)
+target_link_libraries(hem_rack_dsp INTERFACE hem_rt)
+
+# hem_rack_plugin(<Name> <dir> CORE <engine sources...> [EXTRA_TEST <test.cpp>])
+#   builds hem_rack_<dir>_core (engine, no VST3), <dir>_tests (engine tests + generic plugin test), and the VST3 HEM_<Name>
+function(hem_rack_plugin NAME DIR)
+  cmake_parse_arguments(A "" "TEST" "CORE" ${ARGN})
+  set(core hem_rack_${DIR}_core)
+  add_library(${core} STATIC ${A_CORE})
+  target_include_directories(${core} PUBLIC ${RACK_DIR}/plugins/${DIR})
+  target_link_libraries(${core} PUBLIC hem_rack_dsp)
+  target_compile_options(${core} PRIVATE ${HEM_WARNINGS} ${HEM_ARCH_FLAGS})
+
+  add_executable(${DIR}_engine_tests ${CW_DIR}/tests/TestMain.cpp ${RACK_DIR}/tests/RackTestUtil.cpp ${A_TEST})
+  target_include_directories(${DIR}_engine_tests PRIVATE ${RACK_DIR}/tests ${CW_DIR})
+  target_compile_definitions(${DIR}_engine_tests PRIVATE HEM_TEST_DATA="${CW_DIR}/tests/data")
+  target_link_libraries(${DIR}_engine_tests PRIVATE ${core})
+  target_compile_options(${DIR}_engine_tests PRIVATE ${HEM_WARNINGS})
+  add_test(NAME ${DIR}_engine_tests COMMAND ${DIR}_engine_tests)
+  set_tests_properties(${DIR}_engine_tests PROPERTIES LABELS rack)
+  set(HEM_RACK_TESTS ${HEM_RACK_TESTS} ${DIR}_engine_tests CACHE INTERNAL "")
+
+  if(HEM_BUILD_PLUGINS)
+    set(target HEM_${NAME})
+    smtg_add_vst3plugin(${target} SOURCES_LIST
+      ${RACK_DIR}/plugins/${DIR}/${NAME}Plugin.cpp
+      ${RACK_DIR}/framework/RackEditor.cpp)
+    target_link_libraries(${target} PRIVATE sdk hem_rack_framework hem_rack_ui ${core})
+    target_compile_options(${target} PRIVATE ${HEM_WARNINGS})
+    smtg_target_add_plugin_resources(${target} RESOURCES ${RACK_DIR}/resources/rack_frame.png ${RACK_DIR}/resources/rack_knob.png)
+    set(HEM_RACK_PLUGINS ${HEM_RACK_PLUGINS} ${target} CACHE INTERNAL "")
+
+    # VST3-level test: processor/controller from this plugin's own factory code
+    add_executable(${DIR}_plugin_tests ${CW_DIR}/tests/TestMain.cpp ${RACK_DIR}/tests/test_rack_plugin.cpp
+      ${RACK_DIR}/tests/NoEditor.cpp
+      ${RACK_DIR}/plugins/${DIR}/${NAME}Plugin.cpp
+      ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+      ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/parameterchanges.cpp
+      ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/hostclasses.cpp
+      ${vst3sdk_SOURCE_DIR}/public.sdk/source/vst/hosting/pluginterfacesupport.cpp)
+    target_include_directories(${DIR}_plugin_tests PRIVATE ${RACK_DIR}/tests ${CW_DIR})
+    target_compile_definitions(${DIR}_plugin_tests PRIVATE HEM_RACK_NO_FACTORY=1)
+    target_link_libraries(${DIR}_plugin_tests PRIVATE sdk hem_rack_framework hem_rack_ui ${core})
+    add_test(NAME ${DIR}_plugin_tests COMMAND ${DIR}_plugin_tests)
+    add_test(NAME ${DIR}_vst3_validator COMMAND validator -e "${CMAKE_BINARY_DIR}/VST3/$<CONFIG>/${target}.vst3")
+    set_tests_properties(${DIR}_plugin_tests ${DIR}_vst3_validator PROPERTIES LABELS rack)
+    set(HEM_RACK_TESTS ${HEM_RACK_TESTS} ${DIR}_plugin_tests CACHE INTERNAL "")
+
+    if(SMTG_LINUX)
+      add_executable(${DIR}_shot ${RACK_DIR}/framework/RackShot.cpp ${RACK_DIR}/plugins/${DIR}/${NAME}Plugin.cpp)
+      target_compile_definitions(${DIR}_shot PRIVATE HEM_RACK_NO_FACTORY=1)
+      target_link_libraries(${DIR}_shot PRIVATE sdk hem_rack_ui ${core})
+    endif()
+  endif()
+endfunction()
+
+if(HEM_BUILD_PLUGINS)
+  # processor + controller (no window): plugins and VST3-level tests
+  add_library(hem_rack_framework STATIC
+    ${RACK_DIR}/framework/RackProcessor.cpp
+    ${RACK_DIR}/framework/RackController.cpp)
+  target_include_directories(hem_rack_framework PUBLIC ${RACK_DIR}/framework)
+  target_link_libraries(hem_rack_framework PUBLIC sdk hem_rack_dsp)
+  target_compile_options(hem_rack_framework PRIVATE ${HEM_WARNINGS})
+  # faceplate toolkit (VSTGUI): plugins and the screenshot tool
+  add_library(hem_rack_ui STATIC ${RACK_DIR}/framework/RackUi.cpp)
+  target_include_directories(hem_rack_ui PUBLIC ${RACK_DIR}/framework)
+  target_link_libraries(hem_rack_ui PUBLIC vstgui_support hem_rack_dsp)
+  target_compile_options(hem_rack_ui PRIVATE ${HEM_WARNINGS})
+endif()
+
+hem_rack_plugin(ParamEq parametric_eq
+  CORE ${RACK_DIR}/plugins/parametric_eq/ParamEqParams.cpp ${RACK_DIR}/plugins/parametric_eq/ParamEqEngine.cpp
+  TEST ${RACK_DIR}/tests/test_parametric_eq.cpp)
+
+# everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
+if(HEM_BUILD_PLUGINS)
+  add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)
+else()
+  add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_TESTS})
+endif()

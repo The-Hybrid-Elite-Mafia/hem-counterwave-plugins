@@ -276,3 +276,9 @@ foreach(t cw_engines hem_rt hem_render_core hem_sibilance_core hem_hum_core hem_
     target_compile_options(${t} PRIVATE ${HEM_ARCH_FLAGS})
   endif()
 endforeach()
+
+# ---------------------------------------------------------------- HEM Elite Rack (every Plate Vault plate, own folder)
+option(HEM_BUILD_RACK "Build the HEM Elite Rack plugins (rack/)" ON)
+if(HEM_BUILD_RACK)
+  add_subdirectory(rack)
+endif()

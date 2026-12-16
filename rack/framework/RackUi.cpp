@@ -1,0 +1,620 @@
+// HEM Elite Rack - faceplate toolkit (VSTGUI).
+// Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#include "RackUi.h"
+
+#include "vstgui/lib/cgradient.h"
+#include "vstgui/lib/cgraphicspath.h"
+#include "vstgui/lib/cgraphicstransform.h"
+#include "vstgui/lib/events.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+using namespace VSTGUI;
+
+namespace hem::rack {
+
+SharedPointer<CFontDesc> rackFont(double size, bool bold) {
+#if defined(_WIN32)
+    const char* family = "Arial";
+#else
+    const char* family = "Liberation Sans";
+#endif
+    return makeOwned<CFontDesc>(family, size, bold ? kBoldFace : kNormalFace);
+}
+
+void plainText(CDrawContext* ctx, const CRect& r, const std::string& text, double size, const CColor& c, CHoriTxtAlign align, bool bold) {
+    ctx->setFont(rackFont(size, bold));
+    ctx->setFontColor(c);
+    ctx->drawString(text.c_str(), r, align, true);
+}
+
+void glowText(CDrawContext* ctx, const CRect& r, const std::string& text, double size, const CColor& c, CHoriTxtAlign align, bool bold) {
+    ctx->setFont(rackFont(size, bold));
+    ctx->setFontColor(col::alpha(c, 45));
+    for (const CPoint d : {CPoint(-1.5, 0), CPoint(1.5, 0), CPoint(0, -1.5), CPoint(0, 1.5)}) {
+        CRect g = r;
+        g.offset(d.x, d.y);
+        ctx->drawString(text.c_str(), g, align, true);
+    }
+    ctx->setFontColor(c);
+    ctx->drawString(text.c_str(), r, align, true);
+}
+
+void recess(CDrawContext* ctx, const CRect& r, double radius, bool lit, const CColor& litCol) {
+    ctx->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    if (auto path = owned(ctx->createRoundRectGraphicsPath(r, radius))) {
+        auto g = owned(CGradient::create(0.0, 1.0, CColor(7, 9, 12, 255), CColor(14, 17, 22, 255)));
+        ctx->fillLinearGradient(path, *g, r.getTopLeft(), r.getBottomLeft());
+        ctx->setLineWidth(lit ? 2.0 : 1.2);
+        ctx->setFrameColor(lit ? litCol : CColor(52, 60, 74, 255));
+        ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+    }
+}
+
+namespace {
+constexpr double kSweep = 135.0;
+CPoint polar(const CPoint& c, double r, double degFromTop) {
+    const double a = (degFromTop - 90.0) * std::numbers::pi / 180.0;
+    return CPoint(c.x + r * std::cos(a), c.y + r * std::sin(a));
+}
+void arc(CDrawContext* ctx, const CPoint& c, double r, double d0, double d1, double w, const CColor& k) {
+    if (d1 - d0 < 0.2) return;
+    CDrawContext::LineList lines;
+    const int steps = std::max(2, static_cast<int>((d1 - d0) / 2.5));
+    CPoint prev = polar(c, r, d0);
+    for (int i = 1; i <= steps; ++i) {
+        const CPoint p = polar(c, r, d0 + (d1 - d0) * i / steps);
+        lines.emplace_back(prev, p);
+        prev = p;
+    }
+    ctx->setLineStyle(CLineStyle(CLineStyle::kLineCapRound));
+    ctx->setLineWidth(w);
+    ctx->setFrameColor(k);
+    ctx->drawLines(lines);
+}
+} // namespace
+
+// ------------------------------------------------------------------------------------------------ UiContext
+void UiContext::applyPreset(int i) {
+    const auto& inf = info();
+    if (i < 0 || i >= static_cast<int>(inf.presets.size())) return;
+    const Preset& pr = inf.presets[static_cast<std::size_t>(i)];
+    applying_ = true;
+    if (pr.name == "Custom") {
+        for (std::size_t p = 0; p < snapshot_.size() && p < inf.params.size(); ++p) set(static_cast<int>(p), snapshot_[p]);
+    } else {
+        if (lastPreset < 0 || snapshot_.empty()) { // remember the user's own settings before the first preset
+            snapshot_.resize(inf.params.size());
+            for (std::size_t p = 0; p < inf.params.size(); ++p) snapshot_[p] = norm(static_cast<int>(p));
+        }
+        for (std::size_t p = 0; p < inf.params.size(); ++p) {
+            if (inf.params[p].hidden || inf.params[p].display) continue;
+            double v = inf.params[p].def;
+            for (const auto& [idx, val] : pr.values)
+                if (idx == static_cast<int>(p)) v = val;
+            set(static_cast<int>(p), inf.params[p].toNorm(v));
+        }
+    }
+    applying_ = false;
+    lastPreset = i;
+}
+
+// ------------------------------------------------------------------------------------------------ Knob
+Knob::Knob(const CRect& r, UiContext& ctx, int param, CBitmap* body, KnobStyle st) : RackView(r, ctx), p_(param), body_(body), st_(st) {}
+
+bool Knob::tick() { return ctx_.norm(p_) != shown_; }
+
+void Knob::draw(CDrawContext* c) {
+    const CRect r = getViewSize();
+    const double v = ctx_.norm(p_);
+    shown_ = v;
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    const CPoint ce = r.getCenter();
+    const double R = r.getWidth() / 2.0;
+    // scale ticks on the plate around the knob
+    if (st_.ticks) {
+        for (int i = 0; i < st_.tickCount; ++i) {
+            const double d = -kSweep + 2.0 * kSweep * i / (st_.tickCount - 1);
+            c->setLineWidth(i == 0 || i == st_.tickCount - 1 || (st_.bipolar && i == st_.tickCount / 2) ? 2.2 : 1.4);
+            c->setFrameColor(CColor(150, 158, 170, 200));
+            c->drawLine(polar(ce, R * 0.93, d), polar(ce, R * 1.0, d));
+        }
+    }
+    // value arc between ticks and the skirt
+    const double deg = -kSweep + 2.0 * kSweep * v;
+    const double from = st_.bipolar ? 0.0 : -kSweep;
+    const double a0 = std::min(from, deg), a1 = std::max(from, deg);
+    arc(c, ce, R * 0.86, -kSweep, kSweep, 3.0, CColor(0, 0, 0, 150));
+    arc(c, ce, R * 0.86, a0, a1, 7.0, col::alpha(st_.arc, 50));
+    arc(c, ce, R * 0.86, a0, a1, 3.0, st_.arc);
+    // body
+    if (body_) {
+        const double s = R * 1.62;
+        const CRect br(ce.x - s / 2, ce.y - s / 2 + R * 0.02, ce.x + s / 2, ce.y + s / 2 + R * 0.02);
+        const double k = br.getWidth() / body_->getWidth();
+        CGraphicsTransform t = CGraphicsTransform().scale(k, k).translate(br.left, br.top);
+        CDrawContext::Transform tr(*c, t);
+        body_->draw(c, CRect(0, 0, body_->getWidth(), body_->getHeight()));
+    }
+    // gold pointer on the cap
+    const CPoint p0 = polar(ce, R * 0.12, deg), p1 = polar(ce, R * 0.50, deg);
+    c->setLineStyle(CLineStyle(CLineStyle::kLineCapRound));
+    c->setFrameColor(col::alpha(col::gold, 70));
+    c->setLineWidth(std::max(3.0, R * 0.16));
+    c->drawLine(p0, p1);
+    c->setFrameColor(col::gold);
+    c->setLineWidth(std::max(1.8, R * 0.075));
+    c->drawLine(p0, p1);
+    setDirty(false);
+}
+
+void Knob::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    if (e.clickCount == 2) {
+        ctx_.set(p_, ctx_.info().params[static_cast<std::size_t>(p_)].defNorm());
+        invalid();
+        e.consumed = true;
+        return;
+    }
+    drag_ = true;
+    y0_ = e.mousePosition.y;
+    v0_ = ctx_.norm(p_);
+    ctx_.beginEdit(p_);
+    e.consumed = true;
+}
+
+void Knob::onMouseMoveEvent(MouseMoveEvent& e) {
+    if (!drag_) return;
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    const double range = e.modifiers.has(ModifierKey::Shift) ? 1200.0 : 260.0;
+    double v = std::clamp(v0_ + (y0_ - e.mousePosition.y) / range, 0.0, 1.0);
+    if (pr.steps() > 0) v = std::round(v * pr.steps()) / pr.steps();
+    if (v != ctx_.norm(p_)) {
+        ctx_.performEdit(p_, v);
+        invalid();
+    }
+    e.consumed = true;
+}
+
+void Knob::onMouseUpEvent(MouseUpEvent& e) {
+    if (drag_) ctx_.endEdit(p_);
+    drag_ = false;
+    e.consumed = true;
+}
+
+void Knob::onMouseCancelEvent(MouseCancelEvent& e) {
+    if (drag_) ctx_.endEdit(p_);
+    drag_ = false;
+    e.consumed = true;
+}
+
+void Knob::onMouseWheelEvent(MouseWheelEvent& e) {
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    const double stepN = pr.steps() > 0 ? 1.0 / pr.steps() : (e.modifiers.has(ModifierKey::Shift) ? 0.002 : 0.01);
+    const double d = e.deltaY > 0 ? stepN : (e.deltaY < 0 ? -stepN : 0.0);
+    if (d != 0.0) {
+        ctx_.set(p_, std::clamp(ctx_.norm(p_) + d, 0.0, 1.0));
+        invalid();
+    }
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ ValueBox
+ValueBox::ValueBox(const CRect& r, UiContext& ctx, int param, double fontSize, CColor c) : RackView(r, ctx), p_(param), size_(fontSize), col_(c) {}
+bool ValueBox::tick() { return ctx_.text(p_) != shown_; }
+void ValueBox::draw(CDrawContext* c) {
+    shown_ = ctx_.text(p_);
+    recess(c, getViewSize(), 5.0);
+    glowText(c, getViewSize(), shown_, size_, col_);
+    setDirty(false);
+}
+void ValueBox::onMouseWheelEvent(MouseWheelEvent& e) {
+    const Param& pr = ctx_.info().params[static_cast<std::size_t>(p_)];
+    const double stepN = pr.steps() > 0 ? 1.0 / pr.steps() : 0.005;
+    if (e.deltaY != 0) ctx_.set(p_, std::clamp(ctx_.norm(p_) + (e.deltaY > 0 ? stepN : -stepN), 0.0, 1.0));
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ Button
+Button::Button(const CRect& r, UiContext& ctx, Mode m, int id, double target, std::string text, double fontSize, CColor litCol)
+    : RackView(r, ctx), m_(m), id_(id), target_(target), text_(std::move(text)), size_(fontSize), litCol_(litCol) {}
+
+bool Button::lit() const {
+    if (litWhen) return litWhen();
+    switch (m_) {
+    case Mode::Select: return std::lround(ctx_.plain(id_)) == std::lround(target_);
+    case Mode::Toggle: return ctx_.plain(id_) >= 0.5;
+    case Mode::Action:
+    case Mode::Local:
+    case Mode::Hold: return pressed_;
+    }
+    return false;
+}
+
+bool Button::tick() { return (lit() ? 1 : 0) + (pressed_ ? 2 : 0) != shown_; }
+
+void Button::draw(CDrawContext* c) {
+    const bool on = lit();
+    shown_ = (on ? 1 : 0) + (pressed_ ? 2 : 0);
+    CRect r = getViewSize();
+    c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+    if (on) { // outer glow
+        for (int i = 3; i >= 1; --i) {
+            CRect g = r;
+            g.extend(i * 1.6, i * 1.6);
+            if (auto path = owned(c->createRoundRectGraphicsPath(g, 6.0 + i))) {
+                c->setFrameColor(col::alpha(litCol_, 26));
+                c->setLineWidth(2.0);
+                c->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            }
+        }
+    }
+    if (auto path = owned(c->createRoundRectGraphicsPath(r, 6.0))) {
+        const CColor top = pressed_ ? CColor(18, 22, 28, 255) : CColor(46, 52, 62, 255);
+        const CColor bot = pressed_ ? CColor(30, 35, 42, 255) : CColor(20, 23, 29, 255);
+        auto g = owned(CGradient::create(0.0, 1.0, top, bot));
+        c->fillLinearGradient(path, *g, r.getTopLeft(), r.getBottomLeft());
+        if (on) {
+            auto g2 = owned(CGradient::create(0.0, 1.0, col::alpha(litCol_, 40), col::alpha(litCol_, 10)));
+            c->fillLinearGradient(path, *g2, r.getTopLeft(), r.getBottomLeft());
+        }
+        c->setLineWidth(on ? 1.8 : 1.2);
+        c->setFrameColor(on ? litCol_ : CColor(70, 78, 92, 255));
+        c->drawGraphicsPath(path, CDrawContext::kPathStroked);
+    }
+    // top highlight line
+    c->setFrameColor(CColor(255, 255, 255, pressed_ ? 0 : 28));
+    c->setLineWidth(1.0);
+    c->drawLine(CPoint(r.left + 6, r.top + 1.5), CPoint(r.right - 6, r.top + 1.5));
+    if (on) glowText(c, r, text_, size_, CColor(std::min(255, litCol_.red + 90), std::min(255, litCol_.green + 30), std::min(255, litCol_.blue + 30), 255));
+    else plainText(c, r, text_, size_, CColor(196, 202, 212, 255));
+    setDirty(false);
+}
+
+void Button::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    pressed_ = true;
+    switch (m_) {
+    case Mode::Select: ctx_.setPlain(id_, target_); break;
+    case Mode::Toggle: ctx_.setPlain(id_, ctx_.plain(id_) >= 0.5 ? 0.0 : 1.0); break;
+    case Mode::Action: ctx_.action(id_); break;
+    case Mode::Hold: ctx_.setPlain(id_, 1.0); break;
+    case Mode::Local: break;
+    }
+    if (onPress) onPress();
+    invalid();
+    e.consumed = true;
+}
+void Button::onMouseUpEvent(MouseUpEvent& e) {
+    if (m_ == Mode::Hold) ctx_.setPlain(id_, 0.0);
+    pressed_ = false;
+    invalid();
+    e.consumed = true;
+}
+void Button::onMouseCancelEvent(MouseCancelEvent& e) {
+    if (m_ == Mode::Hold) ctx_.setPlain(id_, 0.0);
+    pressed_ = false;
+    invalid();
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ Meter
+Meter::Meter(const CRect& r, UiContext& ctx, int slot, MeterStyle st) : RackView(r, ctx), slot_(slot), st_(st) {}
+
+bool Meter::tick() {
+    const float v = ctx_.tele(slot_);
+    const float h = st_.holdSlot >= 0 ? ctx_.tele(st_.holdSlot) : 0.0f;
+    return std::fabs(v - shown_) > 0.05f || std::fabs(h - shownHold_) > 0.05f;
+}
+
+void Meter::draw(CDrawContext* c) {
+    const CRect r = getViewSize();
+    shown_ = ctx_.tele(slot_);
+    shownHold_ = st_.holdSlot >= 0 ? ctx_.tele(st_.holdSlot) : -999.0f;
+    recess(c, r, 3.0);
+    const CRect in = CRect(r).inset(3, 3);
+    const auto frac = [&](double db) { return std::clamp((db - st_.dbMin) / (st_.dbMax - st_.dbMin), 0.0, 1.0); };
+    const double len = st_.horizontal ? in.getWidth() : in.getHeight();
+    if (st_.reduction) {
+        const double f = std::clamp(static_cast<double>(shown_) / std::max(1e-9, st_.dbMax), 0.0, 1.0);
+        CRect b = in;
+        if (st_.horizontal) b.left = b.right - len * f;
+        else b.bottom = b.top + len * f;
+        c->setFillColor(col::amber);
+        if (f > 0.0) c->drawRect(b, kDrawFilled);
+    } else {
+        const double f = frac(shown_);
+        const int segs = st_.segments > 0 ? st_.segments : 1;
+        const double gap = st_.segments > 0 ? 2.0 : 0.0;
+        const double segLen = (len - gap * (segs - 1)) / segs;
+        for (int i = 0; i < segs; ++i) {
+            const double s0 = i * (segLen + gap), s1 = s0 + segLen;
+            const double lit = std::clamp((f * len - s0) / segLen, 0.0, 1.0);
+            if (st_.segments > 0 && lit < 0.5) continue;
+            const double mid = st_.dbMin + (st_.dbMax - st_.dbMin) * ((s0 + s1) / 2.0) / len;
+            CColor k = col::cyan;
+            if (mid > -0.0001) k = col::red;
+            else if (mid > -6.0) k = col::amber;
+            const double e1 = st_.segments > 0 ? s1 : std::min(s1, f * len);
+            CRect b = in;
+            if (st_.horizontal) { b.left = in.left + s0; b.right = in.left + e1; }
+            else { b.bottom = in.bottom - s0; b.top = in.bottom - e1; }
+            if (st_.segments == 0) {
+                // continuous: colour bands
+                for (double db0 : {st_.dbMin, -6.0, 0.0}) {
+                    const double db1 = db0 == st_.dbMin ? -6.0 : (db0 == -6.0 ? 0.0 : st_.dbMax);
+                    const double q0 = frac(std::max(db0, st_.dbMin)) * len, q1 = std::min(frac(db1) * len, f * len);
+                    if (q1 <= q0) continue;
+                    CRect bb = in;
+                    if (st_.horizontal) { bb.left = in.left + q0; bb.right = in.left + q1; }
+                    else { bb.bottom = in.bottom - q0; bb.top = in.bottom - q1; }
+                    c->setFillColor(db0 >= 0.0 ? col::red : (db0 >= -6.0 ? col::amber : col::cyan));
+                    c->drawRect(bb, kDrawFilled);
+                }
+                break;
+            }
+            c->setFillColor(k);
+            c->drawRect(b, kDrawFilled);
+        }
+        if (st_.holdSlot >= 0 && shownHold_ > st_.dbMin) {
+            const double hf = frac(shownHold_) * len;
+            c->setFrameColor(CColor(255, 255, 255, 220));
+            c->setLineWidth(2.0);
+            if (st_.horizontal) c->drawLine(CPoint(in.left + hf, in.top), CPoint(in.left + hf, in.bottom));
+            else c->drawLine(CPoint(in.left, in.bottom - hf), CPoint(in.right, in.bottom - hf));
+        }
+    }
+    setDirty(false);
+}
+
+// ------------------------------------------------------------------------------------------------ Readout
+Readout::Readout(const CRect& r, UiContext& ctx, std::function<std::string(UiContext&)> fn, double size, CColor c, bool box)
+    : RackView(r, ctx), fn_(std::move(fn)), size_(size), col_(c), box_(box) {
+    setMouseEnabled(false);
+}
+bool Readout::tick() { return fn_(ctx_) != shown_; }
+void Readout::draw(CDrawContext* c) {
+    shown_ = fn_(ctx_);
+    if (box_) recess(c, getViewSize(), 5.0);
+    glowText(c, getViewSize(), shown_, size_, col_);
+    setDirty(false);
+}
+
+// ------------------------------------------------------------------------------------------------ PresetList
+PresetList::PresetList(const CRect& r, UiContext& ctx, double rowH, double fontSize) : RackView(r, ctx), rowH_(rowH), size_(fontSize) {}
+
+bool PresetList::tick() {
+    const int rows = static_cast<int>((getViewSize().getHeight() - 6) / rowH_);
+    if (ctx_.lastPreset != shownSel_ && ctx_.lastPreset >= 0) { // keep the chosen preset in view (< > buttons)
+        if (ctx_.lastPreset < first_) first_ = ctx_.lastPreset;
+        if (ctx_.lastPreset >= first_ + rows) first_ = ctx_.lastPreset - rows + 1;
+    }
+    return first_ != shownFirst_ || ctx_.lastPreset != shownSel_;
+}
+
+void PresetList::draw(CDrawContext* c) {
+    shownFirst_ = first_;
+    shownSel_ = ctx_.lastPreset;
+    const CRect r = getViewSize();
+    recess(c, r, 5.0);
+    const auto& pr = ctx_.info().presets;
+    const int rows = static_cast<int>((r.getHeight() - 6) / rowH_);
+    for (int i = 0; i < rows; ++i) {
+        const int idx = first_ + i;
+        if (idx >= static_cast<int>(pr.size())) break;
+        CRect row(r.left + 4, r.top + 3 + i * rowH_, r.right - 4, r.top + 3 + (i + 1) * rowH_ - 2);
+        const bool sel = idx == ctx_.lastPreset;
+        c->setFillColor(sel ? CColor(0, 240, 255, 40) : CColor(255, 255, 255, (i % 2) ? 6 : 12));
+        c->drawRect(row, kDrawFilled);
+        if (sel) glowText(c, row, pr[static_cast<std::size_t>(idx)].name, size_, col::cyan);
+        else plainText(c, row, pr[static_cast<std::size_t>(idx)].name, size_, col::label, kCenterText, false);
+    }
+    setDirty(false);
+}
+
+void PresetList::onMouseDownEvent(MouseDownEvent& e) {
+    const CRect r = getViewSize();
+    const int i = static_cast<int>((e.mousePosition.y - r.top - 3) / rowH_);
+    const int idx = first_ + i;
+    if (i >= 0 && idx < static_cast<int>(ctx_.info().presets.size())) {
+        ctx_.applyPreset(idx);
+        invalid();
+    }
+    e.consumed = true;
+}
+
+void PresetList::onMouseWheelEvent(MouseWheelEvent& e) {
+    const int rows = static_cast<int>((getViewSize().getHeight() - 6) / rowH_);
+    const int maxFirst = std::max(0, static_cast<int>(ctx_.info().presets.size()) - rows);
+    first_ = std::clamp(first_ + (e.deltaY > 0 ? -1 : 1), 0, maxFirst);
+    invalid();
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ Plate
+Plate::Plate(double height, CBitmap* frame) : CViewContainer(CRect(0, 0, kFrameW, height)), frame_(frame) {}
+
+void Plate::drawBackgroundRect(CDrawContext* c, const CRect& upd) {
+    const CRect r = getViewSize();
+    c->setFillColor(col::obsidian);
+    c->drawRect(r, kDrawFilled);
+    if (!frame_) return;
+    // the template is 939 tall; rows 500..640 are plain side light-bar and plate: they stretch to make taller frames
+    const double H = r.getHeight();
+    const double s0 = 500.0, s1 = 640.0;
+    const double extra = std::max(0.0, H - kFrameH);
+    frame_->draw(c, CRect(0, 0, kFrameW, s0), CPoint(0, 0));
+    frame_->draw(c, CRect(0, s1 + extra, kFrameW, H), CPoint(0, s1));
+    {
+        const double k = (s1 - s0 + extra) / (s1 - s0);
+        CGraphicsTransform t = CGraphicsTransform().translate(0, -s0).scale(1.0, k).translate(0, s0);
+        CDrawContext::Transform tr(*c, t);
+        c->setClipRect(CRect(0, s0, kFrameW, s1));
+        frame_->draw(c, CRect(0, s0, kFrameW, s1), CPoint(0, s0));
+        c->resetClipRect();
+    }
+    (void)upd;
+}
+
+void Plate::tickAll() {
+    forEachChild([](CView* v) {
+        if (auto* rv = dynamic_cast<RackView*>(v))
+            if (rv->tick()) rv->invalid();
+    });
+}
+
+// ------------------------------------------------------------------------------------------------ UiBuilder
+UiBuilder::UiBuilder(UiContext& c, CBitmap* frame, CBitmap* knob) : ctx(c), frame_(frame), knob_(knob) {}
+
+void UiBuilder::height(double h) {
+    h_ = std::max(h, 800.0);
+    plate_ = new Plate(h_, frame_);
+}
+
+void UiBuilder::add(CView* v) {
+    if (!plate_) height(kFrameH);
+    plate_->addView(v);
+}
+
+void UiBuilder::paint(const CRect& r, std::function<void(CDrawContext*, const CRect&)> fn) { add(new Painter(r, std::move(fn))); }
+
+void UiBuilder::title(const std::string& name, const std::string& tagline, const std::string& features) {
+    // left of the crown: plugin name; right of the crown: what it does
+    paint(CRect(kPlateX0 + 26, kPlateY0 + 14, 735, kPlateY0 + 120), [name](CDrawContext* c, const CRect& r) {
+        plainText(c, CRect(r.left, r.top, r.right, r.top + 26), "HEM ELITE RACK", 18.0, col::amber, kLeftText);
+        glowText(c, CRect(r.left, r.top + 28, r.right, r.top + 84), name, 46.0, col::cyan, kLeftText);
+    });
+    paint(CRect(945, kPlateY0 + 14, kPlateX1 - 26, kPlateY0 + 120), [tagline, features](CDrawContext* c, const CRect& r) {
+        plainText(c, CRect(r.left, r.top + 4, r.right, r.top + 34), tagline, 20.0, col::label, kRightText);
+        if (!features.empty()) plainText(c, CRect(r.left, r.top + 38, r.right, r.top + 64), features, 16.0, col::dim, kRightText);
+    });
+}
+
+void UiBuilder::panel(const CRect& r, const std::string& title, CColor accent, double titleSize) {
+    paint(r, [title, accent, titleSize](CDrawContext* c, const CRect& rr) {
+        c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+        if (auto path = owned(c->createRoundRectGraphicsPath(rr, 9.0))) {
+            auto g = owned(CGradient::create(0.0, 1.0, CColor(24, 28, 35, 235), CColor(14, 17, 22, 235)));
+            c->fillLinearGradient(path, *g, rr.getTopLeft(), rr.getBottomLeft());
+            c->setLineWidth(1.5);
+            c->setFrameColor(CColor(58, 66, 82, 255));
+            c->drawGraphicsPath(path, CDrawContext::kPathStroked);
+        }
+        c->setFrameColor(CColor(255, 255, 255, 18));
+        c->setLineWidth(1.0);
+        c->drawLine(CPoint(rr.left + 10, rr.top + 1.5), CPoint(rr.right - 10, rr.top + 1.5));
+        if (!title.empty()) {
+            const CRect t(rr.left + 14, rr.top + 6, rr.right - 14, rr.top + 8 + titleSize * 1.3);
+            glowText(c, t, title, titleSize, accent, kLeftText);
+            c->setFrameColor(col::alpha(accent, 90));
+            c->setLineWidth(1.2);
+            c->drawLine(CPoint(rr.left + 14, t.bottom + 2), CPoint(rr.right - 14, t.bottom + 2));
+        }
+    });
+}
+
+void UiBuilder::label(const CRect& r, const std::string& text, double size, CColor c, CHoriTxtAlign align, bool glow) {
+    paint(r, [=](CDrawContext* ctx2, const CRect& rr) {
+        if (glow) glowText(ctx2, rr, text, size, c, align);
+        else plainText(ctx2, rr, text, size, c, align);
+    });
+}
+
+Knob* UiBuilder::knob(int p, double cx, double cy, double d, const std::string& lab, KnobStyle st, bool vbox, const std::string& minText,
+                      const std::string& maxText) {
+    if (!lab.empty()) label(CRect(cx - d, cy - d / 2 - 30, cx + d, cy - d / 2 - 6), lab, std::clamp(d * 0.2, 13.0, 18.0), col::label);
+    auto* k = new Knob(CRect(cx - d / 2, cy - d / 2, cx + d / 2, cy + d / 2), ctx, p, knob_, st);
+    add(k);
+    // range captions under the two ends of the scale
+    const double cap = std::clamp(d * 0.17, 11.0, 14.0), cw = std::max(26.0, d * 0.5);
+    const double ex = d * 0.4, ey = cy + d * 0.42;
+    if (!minText.empty()) label(CRect(cx - ex - cw / 2, ey, cx - ex + cw / 2, ey + 16), minText, cap, col::dim, kCenterText);
+    if (!maxText.empty()) label(CRect(cx + ex - cw / 2, ey, cx + ex + cw / 2, ey + 16), maxText, cap, col::dim, kCenterText);
+    if (vbox) {
+        const double w = std::max(84.0, d * 1.05);
+        valueBox(p, CRect(cx - w / 2, cy + d / 2 + 14, cx + w / 2, cy + d / 2 + 42), std::clamp(d * 0.2, 14.0, 18.0));
+    }
+    return k;
+}
+
+ValueBox* UiBuilder::valueBox(int p, const CRect& r, double size, CColor c) {
+    auto* v = new ValueBox(r, ctx, p, size, c);
+    add(v);
+    return v;
+}
+
+void UiBuilder::selector(int p, const CRect& r, int cols, double gap, double fontSize, CColor litCol, const std::vector<std::string>& texts) {
+    const Param& pr = ctx.info().params[static_cast<std::size_t>(p)];
+    const int n = static_cast<int>(pr.items.size());
+    const int rows = (n + cols - 1) / cols;
+    const double w = (r.getWidth() - gap * (cols - 1)) / cols, h = (r.getHeight() - gap * (rows - 1)) / rows;
+    for (int i = 0; i < n; ++i) {
+        const int rr = i / cols, cc = i % cols;
+        const CRect b(r.left + cc * (w + gap), r.top + rr * (h + gap), r.left + cc * (w + gap) + w, r.top + rr * (h + gap) + h);
+        const std::string& t = i < static_cast<int>(texts.size()) ? texts[static_cast<std::size_t>(i)] : pr.items[static_cast<std::size_t>(i)];
+        select(p, i, b, t, fontSize, litCol);
+    }
+}
+
+Button* UiBuilder::toggle(int p, const CRect& r, const std::string& text, double fontSize, CColor litCol) {
+    auto* b = new Button(r, ctx, Button::Mode::Toggle, p, 1.0, text, fontSize, litCol);
+    add(b);
+    return b;
+}
+Button* UiBuilder::select(int p, double target, const CRect& r, const std::string& text, double fontSize, CColor litCol) {
+    auto* b = new Button(r, ctx, Button::Mode::Select, p, target, text, fontSize, litCol);
+    add(b);
+    return b;
+}
+Button* UiBuilder::action(int id, const CRect& r, const std::string& text, double fontSize, CColor litCol) {
+    auto* b = new Button(r, ctx, Button::Mode::Action, id, 0.0, text, fontSize, litCol);
+    add(b);
+    return b;
+}
+Meter* UiBuilder::meter(int slot, const CRect& r, MeterStyle st) {
+    auto* m = new Meter(r, ctx, slot, st);
+    add(m);
+    return m;
+}
+void UiBuilder::meterScale(const CRect& mr, MeterStyle st, const std::vector<double>& marks, bool rightSide, double size) {
+    const CRect r(rightSide ? mr.right + 4 : mr.left - 44, mr.top - 10, rightSide ? mr.right + 44 : mr.left - 4, mr.bottom + 10);
+    paint(r, [=](CDrawContext* c, const CRect& rr) {
+        const CRect in = CRect(mr).inset(3, 3);
+        for (double m : marks) {
+            double f = st.reduction ? m / st.dbMax : (m - st.dbMin) / (st.dbMax - st.dbMin);
+            f = std::clamp(f, 0.0, 1.0);
+            const double y = st.reduction ? in.top + f * in.getHeight() : in.bottom - f * in.getHeight();
+            char b[16];
+            std::snprintf(b, sizeof b, st.reduction ? "%.0f" : (m > 0 ? "+%.0f" : "%.0f"), st.reduction ? -m : m);
+            plainText(c, CRect(rr.left, y - 8, rr.right, y + 8), b, size, col::dim, rightSide ? kLeftText : kRightText, false);
+        }
+    });
+}
+Readout* UiBuilder::readout(const CRect& r, std::function<std::string(UiContext&)> fn, double size, CColor c, bool box) {
+    auto* v = new Readout(r, ctx, std::move(fn), size, c, box);
+    add(v);
+    return v;
+}
+LiveView* UiBuilder::live(const CRect& r, LiveView::DrawFn draw, LiveView::KeyFn key) {
+    auto* v = new LiveView(r, ctx, std::move(draw), std::move(key));
+    add(v);
+    return v;
+}
+PresetList* UiBuilder::presets(const CRect& r, double rowH, double fontSize) {
+    auto* v = new PresetList(r, ctx, rowH, fontSize);
+    add(v);
+    // < > step through the presets (drawn in the panel's title bar, just above the list)
+    const int n = static_cast<int>(ctx.info().presets.size());
+    UiContext* c = &ctx;
+    auto* prev = new Button(CRect(r.right - 96, r.top - 40, r.right - 52, r.top - 12), ctx, Button::Mode::Local, -1, 0, "<", 18.0);
+    prev->onPress = [c, n] { c->applyPreset(c->lastPreset <= 0 ? n - 1 : c->lastPreset - 1); };
+    auto* next = new Button(CRect(r.right - 44, r.top - 40, r.right, r.top - 12), ctx, Button::Mode::Local, -1, 0, ">", 18.0);
+    next->onPress = [c, n] { c->applyPreset(c->lastPreset < 0 || c->lastPreset >= n - 1 ? 0 : c->lastPreset + 1); };
+    add(prev);
+    add(next);
+    return v;
+}
+
+} // namespace hem::rack

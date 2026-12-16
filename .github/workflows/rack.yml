@@ -1,0 +1,99 @@
+# HEM Elite Rack - Windows VST3 builds (64-bit and 32-bit), every test + the Steinberg validator, one zip with both.
+# Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#
+# Runs on every push that touches the rack. A commit message containing [publish] also commits the zip to
+# installers/rack/<version>/ on the branch that was built (after every test passed on both architectures).
+name: rack
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths: ["rack/**", ".github/workflows/rack.yml", "shared/rt/**", "cmake/**", "CMakeLists.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: MSVC command line (${{ matrix.arch }})
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: ${{ matrix.arch }}
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7" "-DCMAKE_SHARED_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF" "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF"
+      - name: Build the rack plugins, their tests and the validator
+        run: cmake --build build --parallel --target hem_rack_all
+      - name: Tests (every control measured, bypass, state, VST3 validator)
+        run: ctest --test-dir build -C Release -L rack --output-on-failure --timeout 1800
+      - name: Collect bundles
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          foreach ($b in Get-ChildItem -Directory build\VST3\Release\HEM_*.vst3) {
+            Copy-Item -Recurse $b.FullName "out\$($b.Name)"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rack_${{ matrix.arch }}
+          path: out
+
+  package:
+    needs: windows
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: rack_x64
+          path: x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: rack_x86
+          path: x86
+      - name: Merge 64-bit and 32-bit into one bundle per plugin, zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          foreach ($b in Get-ChildItem -Directory x64\*.vst3) {
+            $n = $b.Name
+            Copy-Item -Recurse $b.FullName "dist\$n"
+            Copy-Item -Recurse "x86\$n\Contents\x86-win" "dist\$n\Contents\x86-win"
+            $base = $n -replace '\.vst3$',''
+            foreach ($f in "Contents\x86_64-win\$base.vst3", "Contents\x86-win\$base.vst3", "Contents\Resources\rack_frame.png") {
+              if (-not (Test-Path "dist\$n\$f")) { throw "bundle layout wrong: dist\$n\$f missing" }
+            }
+          }
+          Compress-Archive -Path dist\* -DestinationPath HEM_Elite_Rack_win.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HEM_Elite_Rack_win
+          path: HEM_Elite_Rack_win.zip
+      - name: Publish to installers/rack/<version>/ ([publish] in the commit message)
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')
+        shell: pwsh
+        run: |
+          $h = Get-Content rack\framework\rack_version.h -Raw
+          $v = [regex]::Match($h, 'RACK_VERSION_STR "([0-9.]+)"').Groups[1].Value
+          $d = "installers\rack\$v"
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item HEM_Elite_Rack_win.zip $d\
+          $sum = (Get-FileHash "$d\HEM_Elite_Rack_win.zip" -Algorithm SHA256).Hash.ToLower()
+          "$sum  HEM_Elite_Rack_win.zip" | Out-File -Encoding ascii "$d\SHA256SUMS.txt"
+          "Built by GitHub Actions run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA (MSVC x64 + x86, all rack tests and the VST3 validator passed on both)." | Out-File -Encoding ascii "$d\BUILD_INFO.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add $d
+          git commit -m "HEM Elite Rack installer $v from $($env:GITHUB_SHA.Substring(0,7)) [skip ci]"
+          git pull --rebase origin $env:GITHUB_REF_NAME
+          git push origin HEAD:$env:GITHUB_REF_NAME
