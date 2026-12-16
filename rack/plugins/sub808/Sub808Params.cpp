@@ -17,7 +17,7 @@ std::vector<Param> params() {
     p[kCharacter] = list("Character", {"CLEAN 808", "SUB BOOM", "ANALOG WEIGHT", "CHEST PUNCH", "CUSTOM"}, 0);
     p[kMonoLock] = toggle("Mono-Lock 120Hz", false);
     p[kDuckOn] = toggle("Duck On", false);
-    p[kDuckAmount] = lin("Duck Amount", "dB", 0.0, 12.0, 6.0, 1);
+    p[kDuckAmount] = lin("Duck Amount", "dB", 0.0, 12.0, 0.0, 1);
     p[kDuckAttack] = logp("Duck Attack", "ms", 0.1, 30.0, 5.0, 1);
     p[kDuckRelease] = logp("Duck Release", "ms", 10.0, 1000.0, 120.0, 0);
     p[kDuckFreq] = logp("Detect Freq", "Hz", 30.0, 250.0, 60.0, 0);

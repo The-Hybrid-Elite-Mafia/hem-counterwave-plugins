@@ -46,7 +46,7 @@ private:
     void configure();
     double readHermite(int ch, double d) const;
     double fs_ = 48000.0;
-    double drive_ = 50.0, bias_ = 0.0, outDb_ = 0.0, mix_ = 1.0, hfHz_ = 16000.0, wow_ = 0.0;
+    double drive_ = 0.0, bias_ = 0.0, outDb_ = 0.0, mix_ = 1.0, hfHz_ = 20000.0, wow_ = 0.0;
     int type_ = kGP9, speed_ = kIps15, formula_ = kWarm;
     bool tapeIn_ = true, dirty_ = true;
     // derived

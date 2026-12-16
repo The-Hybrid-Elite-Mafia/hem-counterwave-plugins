@@ -7,14 +7,14 @@ using namespace hem::rack;
 
 std::vector<Param> params() {
     std::vector<Param> p(kNumParams);
-    p[kDrive] = lin("Drive", "%", 0.0, 100.0, 50.0, 0);
+    p[kDrive] = lin("Drive", "%", 0.0, 100.0, 0.0, 0);
     p[kBias] = lin("Bias", "", -12.0, 12.0, 0.0, 1);
     p[kOutput] = lin("Output", "dB", -24.0, 24.0, 0.0, 1);
     p[kMix] = lin("Mix", "%", 0.0, 100.0, 100.0, 0);
     p[kTapeType] = list("Tape Type", {"A 456", "GP9", "QTR"}, kGP9);
     p[kSpeed] = list("Speed", {"7.5 IPS", "15 IPS"}, kIps15);
     p[kFormula] = list("Tape Formula", {"CLEAN", "WARM", "THICK"}, kWarm);
-    p[kHfRolloff] = logp("HF Rolloff", "Hz", 2000.0, 20000.0, 16000.0, 0);
+    p[kHfRolloff] = logp("HF Rolloff", "Hz", 2000.0, 20000.0, 20000.0, 0);
     p[kWow] = lin("Wow & Flutter", "%", 0.0, 100.0, 0.0, 0);
     p[kTapeIn] = toggle("Tape", true);
     return p;

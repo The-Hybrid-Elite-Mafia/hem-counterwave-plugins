@@ -543,7 +543,7 @@ const hem::rack::PluginInfo& hem::rack::pluginInfo() {
         i.buildUi = &hem::sub808::buildUi;
         using namespace hem::sub808;
         // switch every section on and give the dependent controls something to act on
-        i.testSetup = {{kDuckOn, 1.0}, {kPhaseOn, 1.0}, {kPhaseAngle, 90.0}, {kHarm2, 50.0}, {kMix, 70.0}, {kMonoMaker, 50.0},
+        i.testSetup = {{kDuckOn, 1.0}, {kDuckAmount, 6.0}, {kPhaseOn, 1.0}, {kPhaseAngle, 90.0}, {kHarm2, 50.0}, {kMix, 70.0}, {kMonoMaker, 50.0},
                        {kDrive, 6.0}, {kLowCut, 40.0}, {kTrim, 9.0}}; // +9 dB trim: the clip modes have peaks to work on
         // proven by the engine tests instead (sub808_tracking_*): which note the tracker reports depends on the test
         // signal having a stable pitch; TRACKING MODE / SENSITIVITY / MANUAL NOTE only move the sub split and the phase
