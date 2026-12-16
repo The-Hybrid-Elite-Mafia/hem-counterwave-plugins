@@ -88,8 +88,13 @@ struct Rig {
 
 std::vector<std::vector<float>> testSignal(int ch, double seconds) {
     // pink-ish noise + a 110 Hz tone + 4 kHz tone bursts: lows, highs, transients and level all present
+    // portable Gaussian (Box-Muller on raw mt19937 output): std::normal_distribution differs between GCC and MSVC,
+    // so the signal (and every level the tests measure) would differ between the Linux and Windows runs
     std::mt19937 rng(7);
-    std::normal_distribution<double> nd(0.0, 1.0);
+    const auto nd = [](std::mt19937& g) {
+        const double u1 = (static_cast<double>(g()) + 1.0) / 4294967297.0, u2 = static_cast<double>(g()) / 4294967296.0;
+        return std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * std::numbers::pi * u2);
+    };
     const int n = static_cast<int>(seconds * kFs);
     std::vector<std::vector<float>> s(static_cast<std::size_t>(ch), std::vector<float>(static_cast<std::size_t>(n)));
     double b0 = 0, b1 = 0, b2 = 0;

@@ -90,7 +90,12 @@ Buf noise(double dbfs, double seconds, double fs, int channels, unsigned seed) {
     Buf b;
     b.fs = fs;
     std::mt19937 rng(seed);
-    std::normal_distribution<double> nd(0.0, std::pow(10.0, dbfs / 20.0));
+    // portable Gaussian (Box-Muller on raw mt19937 output): std::normal_distribution differs between GCC and MSVC
+    const double sd = std::pow(10.0, dbfs / 20.0);
+    const auto nd = [sd](std::mt19937& g) {
+        const double u1 = (static_cast<double>(g()) + 1.0) / 4294967297.0, u2 = static_cast<double>(g()) / 4294967296.0;
+        return sd * std::sqrt(-2.0 * std::log(u1)) * std::cos(2.0 * std::numbers::pi * u2);
+    };
     const std::size_t n = static_cast<std::size_t>(seconds * fs);
     for (int c = 0; c < channels; ++c) {
         std::vector<float> v(n);
