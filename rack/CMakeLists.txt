@@ -205,6 +205,9 @@ hem_rack_plugin(VcResynth vcresynth
   CORE ${RACK_DIR}/plugins/vcresynth/VcResynthParams.cpp ${RACK_DIR}/plugins/vcresynth/VcResynthEngine.cpp
   TEST ${RACK_DIR}/tests/test_vcresynth.cpp)
 target_include_directories(hem_rack_vcresynth_core PUBLIC ${RACK_DIR}/plugins/voiceshared ${RACK_DIR}/plugins/eqshared ${RACK_DIR}/plugins/fxshared)
+hem_rack_plugin(AirEmber airember
+  CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
+  TEST ${RACK_DIR}/tests/test_airember.cpp)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
