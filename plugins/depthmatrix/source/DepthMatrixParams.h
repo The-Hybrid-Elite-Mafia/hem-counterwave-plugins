@@ -190,7 +190,7 @@ inline std::array<double, kNumParams> defaultParams() {
     }
     p[kParamInput] = normFromGainDb(0.0);
     p[kParamOutput] = normFromGainDb(0.0);
-    p[kParamWet] = 0.5;
+    p[kParamWet] = 0.0; // Steve: every dial starts at 0 (Init = the untouched sound; turn WET up to hear the faceplate's delays + reverbs)
     p[kParamLockMix] = 0.0;
     p[kParamBypass] = 0.0;
     p[kParamDelayTab] = 0.0;

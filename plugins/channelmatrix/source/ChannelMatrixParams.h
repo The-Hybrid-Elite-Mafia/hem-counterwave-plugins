@@ -322,13 +322,26 @@ inline Snapshot snapshotFromSettings(const Settings& s) {
 // Each preset is Studio Clean (the faceplate as painted, with the HP and LP off so 808s keep their weight) plus
 // a few changes, written in real units.
 inline Settings studioClean() { return Settings{}; }
+// Neutral: Steve's rule - every dial starts at 0 unless it needs a set number to work. Amounts at 0 (SATURATION 0 %,
+// EQ gains 0 dB, band and compressor THRESH 0 dB with RATIO 1:1, gate FLOOR 0 dB); frequencies, Q, times keep working
+// values so a control does something the moment it is turned. This is the default load and the first preset.
+inline Settings neutral() {
+    Settings s;
+    s.pre.satPct = 0.0;
+    for (auto& b : s.eq.band) b.db = 0.0;
+    for (auto& b : s.dual.band) b.threshDb = 0.0;
+    s.comp.threshDb = 0.0;
+    s.comp.ratio = 1.0;
+    s.gate.floorDb = 0.0;
+    return s;
+}
 struct FactoryPreset {
     const char* name;
     void (*tweak)(Settings&);
 };
-inline constexpr int kNumFactory = 10;
+inline constexpr int kNumFactory = 11;
 inline const std::array<FactoryPreset, kNumFactory> kFactory{{
-    {"Studio Clean", [](Settings&) {}},
+    {"Neutral", [](Settings& s) { s = neutral(); }},
     {"808 Sub Control", [](Settings& s) {
          s.pre.satPct = 20.0;
          s.pre.satType = kSatEven;
@@ -461,6 +474,7 @@ inline const std::array<FactoryPreset, kNumFactory> kFactory{{
          s.comp.scHz = 60.0;
          s.gate.enable = false;
      }},
+    {"Studio Clean", [](Settings&) {}}, // the faceplate as painted (was the default before 0.5.2)
 }};
 inline Settings factorySettings(int i) {
     Settings s = studioClean();

@@ -183,12 +183,18 @@ TEST(dmatrix_plugin_default_wet0_and_bypass) {
 
 TEST(dmatrix_plugin_every_control_is_wired) {
     const Stereo x = music(0.8);
-    const Params base = defaultParams();
+    Params base = defaultParams();
+    base[kParamWet] = 0.5; // the default WET is 0 (Steve: every dial starts at 0); half wet so every control is heard
     const Stereo plain = direct(x, base);
     int wired = 0, greyed = 0, failures = 0;
     for (int id = 0; id < kSnapshotParams; ++id) {
         Params p = base;
         std::vector<std::pair<ParamID, double>> sets;
+        { // the host starts from the plug-in's own defaults: send the base's differences first
+            static const Params defs = defaultParams();
+            for (int i = 0; i < kSnapshotParams; ++i)
+                if (base[static_cast<std::size_t>(i)] != defs[static_cast<std::size_t>(i)]) sets.emplace_back(static_cast<ParamID>(i), base[static_cast<std::size_t>(i)]);
+        }
         const auto put = [&](ParamID pid, double v) {
             p[pid] = v;
             sets.emplace_back(pid, v);

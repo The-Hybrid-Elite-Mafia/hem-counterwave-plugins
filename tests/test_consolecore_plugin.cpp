@@ -190,7 +190,7 @@ TEST(ccore_plugin_default_and_bypass) {
         CHECK(h.proc->getLatencySamples() == 0u);
         const Stereo out = h.run(x);
         const Stereo ref = direct(x, defaultParams());
-        INFO("default load (Studio Clean): output %s the engine's own result; peak in %.2f dBFS, out %.2f dBFS; latency 0, tail %.2f s",
+        INFO("default load (Neutral: every dial at 0): output %s the engine's own result; peak in %.2f dBFS, out %.2f dBFS; latency 0, tail %.2f s",
              same(out, ref) ? "is bit for bit" : "DIFFERS from", peakDb(x), peakDb(out), h.proc->getTailSamples() / kFs);
         CHECK(same(out, ref));
         CHECK(peakDb(out) < 0.0);
@@ -207,11 +207,21 @@ TEST(ccore_plugin_default_and_bypass) {
 TEST(ccore_plugin_every_control_is_wired) {
     const Stereo x = music(1.0);
     const Stereo key = sine(1.0, 120.0, -3.0); // for EXT SC: a loud key the strip does not otherwise hear
-    const Params base = defaultParams();
+    // the faceplate's painted voicing ("Studio Clean"), not the neutral default: every control has something to act on
+    Params base = defaultParams();
+    {
+        const Snapshot sc = factorySnapshot(kNumFactory - 1);
+        for (int i = 0; i < kSnapshotParams; ++i) base[static_cast<std::size_t>(i)] = sc[static_cast<std::size_t>(i)];
+    }
     int wired = 0, silent = 0, failures = 0;
     for (int id = 0; id < kSnapshotParams; ++id) {
         Params p = base;
         std::vector<std::pair<ParamID, double>> sets;
+        { // the host starts from the plug-in's own defaults: send the base's differences first
+            static const Params defs = defaultParams();
+            for (int i = 0; i < kSnapshotParams; ++i)
+                if (base[static_cast<std::size_t>(i)] != defs[static_cast<std::size_t>(i)]) sets.emplace_back(static_cast<ParamID>(i), base[static_cast<std::size_t>(i)]);
+        }
         const auto put = [&](ParamID pid, double v) {
             p[pid] = v;
             sets.emplace_back(pid, v);
@@ -307,6 +317,7 @@ TEST(ccore_plugin_meters_vu_and_clip) {
     { // GR meters: compressor and gate reductions reach the faceplate
         Host h;
         h.set(kParamCompThresh, linNorm(-40.0, -60.0, 0.0));
+        h.set(kParamCompRatio, normFromRatio(4.0));
         h.set(kParamGateThresh, linNorm(-10.0, -60.0, 0.0));
         h.set(kParamGateRange, linNorm(30.0, 0.0, 60.0));
         h.run(music(1.0));

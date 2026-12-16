@@ -63,7 +63,7 @@ HUGE and/or straight to the OUTPUT) -> the four reverbs come back on strips 5-8 
 - **ROUTING MATRIX**: 20 send knobs, OFF (fully left) or -48 .. +6 dB.
 - **Mixer strips**: fader +12 .. -48 dB (the mockup's scale printed -24 twice; fixed), bottom = silent; **HP** 20 Hz-1 kHz,
   **LP** 1-20 kHz; **EN** off = that engine is switched off (no CPU); **SOLO** (solo in place), **MUTE**.
-- **INPUT / OUTPUT** -24 .. +24 dB with peak meters, **WET / DRY** (0 % = the input, bit for bit), **LOCK MIX** (presets
+- **INPUT / OUTPUT** -24 .. +24 dB with peak meters, **WET / DRY** (0 % = the input, bit for bit; it loads at 0 %), **LOCK MIX** (presets
   and A/B keep your WET / DRY), **MASTER BYPASS**, 10 factory presets (Dub Throw, Country Slap, Banjo Space, Vocal Plate,
   Fiddle Hall, Wide Ensemble ...), **SAVE**, **A / B**, **UNDO / REDO**, **HELP** (the ? button or HELP).
 - All 132 sound controls are proved wired through a simulated host. About 6-8 % of one core with all 8 engines running.
@@ -91,8 +91,8 @@ OUTPUT; drag a block onto another place to reorder them).
   go while staying mono-safe, **REVERSE L/R** (the mockup's glyph was unclear), **VU SOURCE** IN / OUT, **CLIP** lamp
   (over 0 dBFS, held until **CLIP RESET**; the mockup had a dead PRESET plaque there), **MASTER BYPASS**.
 - **VU**: 0 VU = -18 dBFS sine, 300 ms ballistics, a real VU scale (the mockup's numbers were in the wrong places).
-- **PRESETS**: 10 factory (Studio Clean, 808 Keeper, Banjo Bite, Vocal Up Front, Fiddle Air, Harmonica Tame, Slide Guitar
-  Sheen, Trap Hats Crisp, Bus Glue, Analog Warmth), **SAVE** (`%APPDATA%\HEM\ConsoleCore\Presets`), **A / B**,
+- **PRESETS**: 11 factory (Neutral = the default, every dial at 0; 808 Keeper, Banjo Bite, Vocal Up Front, Fiddle Air, Harmonica Tame, Slide Guitar
+  Sheen, Trap Hats Crisp, Bus Glue, Analog Warmth, Studio Clean = the painted setting), **SAVE** (`%APPDATA%\HEM\ConsoleCore\Presets`), **A / B**,
   **UNDO / REDO**, **HELP**.
 - All 44 sound controls are proved wired through a simulated host (VU SOURCE proved silent: it only picks the meter).
   Default load peaks well under 0 dBFS, MASTER BYPASS = the input bit for bit, about 1.5 % of one core, nothing
@@ -126,8 +126,8 @@ GATE, INSERT by default; drag a tab onto another place to reorder, 720 orders), 
   channels together live; LINK SCOPE (ALL, EQ, DYN, GATE, COMP, INSERT), EXCLUDE SIDECHAIN and FOCUS CURRENT / ALL pick
   what follows. **COPY** FROM / TO copies once (this channel's scope decides what). **EXT SIDECHAIN**: KEY SOURCE INT /
   EXT, CHANNEL L+R / L / R / M / S, key HP (100 Hz) and LP (8 kHz). The four tabs open help pages.
-- **PRESETS**: 10 factory (Studio Clean, 808 Sub Control, Banjo Pop, Fiddle Silk, Harmonica Smooth, Slide Guitar Glide,
-  Trap Hat Shine, Lead Vocal Forward, Bagpipe Tame, Mix Bus Glue), click the name for the list, **SAVE**
+- **PRESETS**: 11 factory (Neutral = the default, every dial at 0; 808 Sub Control, Banjo Pop, Fiddle Silk, Harmonica Smooth, Slide Guitar Glide,
+  Trap Hat Shine, Lead Vocal Forward, Bagpipe Tame, Mix Bus Glue, Studio Clean = the painted setting), click the name for the list, **SAVE**
   (`%APPDATA%\HEM\ChannelMatrix\Presets`), **A / B**, **UNDO / REDO** (64 steps), **HELP**.
 - All 85 controls are proved wired through a simulated host with a real VST3 (HEM GraphicForge) in the INSERT: 82 change
   the sound exactly as the engine does, 3 only change meters or routing. MASTER BYPASS = the input bit for bit; the

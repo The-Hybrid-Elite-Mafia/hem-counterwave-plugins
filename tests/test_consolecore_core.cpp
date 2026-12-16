@@ -581,11 +581,15 @@ TEST(cc_value_laws_defaults_presets_cpu) {
     CHECK_NEAR(ratioFromNorm(normFromRatio(4.0)), 4.0, 1e-9);
     const auto d = defaultParams();
     const Settings def = settingsFromNorm(d.data());
-    INFO("default (Studio Clean): line %.1f dB, drive %.1f dB, THD %.1f %%, comp %.1f dB %.1f:1, gate %.1f dB range %.1f, LF %.0f Hz %+.1f, HMF %.0f Hz "
+    INFO("default (Neutral): line %.1f dB, drive %.1f dB, THD %.1f %%, comp %.1f dB %.1f:1, gate %.1f dB range %.1f, LF %.0f Hz %+.1f, HMF %.0f Hz "
          "%+.1f Q %.1f, LMF %.0f Hz %+.1f Q %.1f, HF %.0f Hz %+.1f, width %.0f %%, protect %.0f Hz",
          def.lineGainDb, def.driveDb, def.thdPct, def.compThreshDb, def.compRatio, def.gateThreshDb, def.gateRangeDb, def.lfHz, def.lfDb, def.hmfHz,
          def.hmfDb, def.hmfQ, def.lmfHz, def.lmfDb, def.lmfQ, def.hfHz, def.hfDb, def.widthPct, def.protectLowsHz);
-    CHECK_NEAR(def.compRatio, 4.0, 1e-9);
+    CHECK_NEAR(def.compRatio, 1.0, 1e-9); // Steve: every dial at 0 / neutral on load
+    CHECK_NEAR(def.thdPct + def.gateRangeDb + std::abs(def.lfDb) + std::abs(def.lmfDb) + std::abs(def.hmfDb) + std::abs(def.hfDb) + def.compThreshDb, 0.0, 1e-9);
+    CHECK_NEAR(settingsFromNorm([] { auto q = defaultParams(); const auto sc = factorySnapshot(kNumFactory - 1);
+                                     for (int i = 0; i < kSnapshotParams; ++i) q[static_cast<std::size_t>(i)] = sc[static_cast<std::size_t>(i)];
+                                     return q; }().data()).compRatio, 4.0, 1e-9); // "Studio Clean" keeps the painted voicing
     CHECK_NEAR(def.lmfQ, 0.7, 1e-9);
     // a loud mix (drum-like hits on noise, peaks about -1 dBFS) through the default and every factory preset
     Stereo x(static_cast<std::size_t>(6.0 * kFs));

@@ -167,10 +167,10 @@ struct PresetUnits {
     int order, routing;
 };
 
-inline constexpr int kNumFactory = 10;
+inline constexpr int kNumFactory = 11;
 inline constexpr std::array<PresetUnits, kNumFactory> kFactory{{
     // name               line drive thd  pad    pol    hp     lp      split cThr  cRat  cFast cRel  gExp   gThr  gRng gFast gRel  dyn   ext    lfHz  lfDb lfBel  hmfHz  hmfDb hmfQ lmfHz lmfDb lmfQ hfHz    hfDb hfBel  chB    solo   eq    toSc   out  width rev    mw     prot  vuOut ext2   ord rt
-    {"Studio Clean",      0.0, 35.0, 1.5, false, false, 0.0,   0.0,    true, -24.0, 4.0, true, 120.0, false, -36.0, 24.0, true, 250.0, true, false, 100.0, 3.0, false, 2000.0, -1.5, 1.0, 400.0, 2.5, 0.7, 12000.0, 4.0, false, false, false, true, false, 0.0, 100.0, false, false, 120.0, false, false, 0, kRouteIns},
+    {"Neutral",           0.0, 35.0, 0.0, false, false, 0.0,   0.0,    true, 0.0, 1.0, true, 120.0, false, -36.0, 0.0, true, 250.0, true, false, 100.0, 0.0, false, 2000.0, 0.0, 1.0, 400.0, 0.0, 0.7, 12000.0, 0.0, false, false, false, true, false, 0.0, 100.0, false, false, 120.0, false, false, 0, kRouteIns},
     {"808 Keeper",        0.0, 35.0, 2.0, false, false, 0.0,   0.0,    true, -18.0, 3.0, false, 200.0, false, -60.0, 0.0, true, 250.0, true, false, 55.0, 3.0, true, 2500.0, 0.0, 1.0, 250.0, -2.0, 1.0, 10000.0, 1.0, false, false, false, true, false, 0.0, 100.0, false, false, 150.0, false, false, 0, kRouteIns},
     {"Banjo Bite",        0.0, 35.0, 1.5, false, false, 120.0, 0.0,    true, -20.0, 3.0, true, 90.0, false, -50.0, 12.0, true, 150.0, true, false, 150.0, -1.0, false, 3000.0, 3.0, 1.4, 300.0, -2.0, 1.0, 10000.0, 2.0, false, false, false, true, false, 0.0, 110.0, false, false, 150.0, false, false, 0, kRouteIns},
     {"Vocal Up Front",    0.0, 35.0, 1.0, false, false, 90.0,  0.0,    true, -22.0, 4.0, true, 120.0, true, -50.0, 12.0, true, 200.0, true, false, 100.0, 0.0, false, 3500.0, 2.5, 1.0, 250.0, -2.5, 1.2, 12000.0, 3.0, false, false, false, true, false, 0.0, 100.0, false, false, 120.0, false, false, 0, kRouteIns},
@@ -180,6 +180,7 @@ inline constexpr std::array<PresetUnits, kNumFactory> kFactory{{
     {"Trap Hats Crisp",   0.0, 35.0, 0.5, false, false, 300.0, 0.0,    true, -60.0, 1.0, true, 120.0, false, -40.0, 30.0, true, 60.0, true, false, 100.0, 0.0, false, 5000.0, 0.0, 1.0, 400.0, 0.0, 1.0, 14000.0, 3.0, false, false, false, true, false, 0.0, 120.0, false, false, 300.0, false, true, 0, kRouteIns},
     {"Bus Glue",          0.0, 35.0, 2.0, false, false, 0.0,   0.0,    true, -16.0, 2.0, false, 300.0, false, -60.0, 0.0, true, 250.0, true, false, 100.0, 0.0, false, 2000.0, 0.0, 1.0, 400.0, 0.0, 1.0, 12000.0, 0.0, false, false, false, true, false, 0.0, 100.0, false, false, 120.0, false, false, 0, kRoutePost},
     {"Analog Warmth",     0.0, 45.0, 4.0, false, false, 0.0,   0.0,    true, -60.0, 1.0, false, 200.0, false, -60.0, 0.0, true, 250.0, true, false, 80.0, 2.0, false, 2000.0, 0.0, 1.0, 400.0, 0.0, 1.0, 12000.0, 1.5, false, true, false, true, false, -1.0, 100.0, false, false, 120.0, false, false, 0, kRouteIns},
+    {"Studio Clean",      0.0, 35.0, 1.5, false, false, 0.0,   0.0,    true, -24.0, 4.0, true, 120.0, false, -36.0, 24.0, true, 250.0, true, false, 100.0, 3.0, false, 2000.0, -1.5, 1.0, 400.0, 2.5, 0.7, 12000.0, 4.0, false, false, false, true, false, 0.0, 100.0, false, false, 120.0, false, false, 0, kRouteIns},  // the faceplate as painted (the default before 0.5.2)
 }};
 
 inline Snapshot snapshotFromUnits(const PresetUnits& u) {

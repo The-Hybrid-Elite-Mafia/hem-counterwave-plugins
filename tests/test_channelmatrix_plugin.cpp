@@ -271,7 +271,7 @@ TEST(cm_plugin_default_and_bypass) {
         CHECK(h.proc->getLatencySamples() == 0u);
         const Stereo out = h.run(x);
         const Stereo ref = direct(x, defaultParams());
-        INFO("default load (Studio Clean, empty INSERT): output %s the engine's own result; peak in %.2f dBFS, out %.2f dBFS; latency 0",
+        INFO("default load (Neutral: every dial at 0, empty INSERT): output %s the engine's own result; peak in %.2f dBFS, out %.2f dBFS; latency 0",
              same(out, ref) ? "is bit for bit" : "DIFFERS from", peakDb(x), peakDb(out));
         CHECK(same(out, ref));
         CHECK(peakDb(out) < 0.0);
@@ -291,7 +291,12 @@ TEST(cm_plugin_every_control_is_wired) {
     CHECK(!gf.uid.empty());
     const Stereo music1 = music(1.0), gateSig = gateSignal(1.0);
     const Stereo keyLow = sine(1.0, 120.0, -3.0), keyHigh = sine(1.0, 12000.0, -3.0); // KEY LP needs something above 8 kHz
-    const Params base = defaultParams();
+    // the faceplate's painted voicing ("Studio Clean"), not the neutral default: every control has something to act on
+    Params base = defaultParams();
+    {
+        const Snapshot sc = factorySnapshot(kNumFactory - 1);
+        for (int i = 0; i < kSnapshotParams; ++i) base[static_cast<std::size_t>(i)] = sc[static_cast<std::size_t>(i)];
+    }
     int wired = 0, silent = 0, failures = 0, weakestId = -1;
     double weakest = 0.0;
     for (int id = 0; id < kSnapshotParams; ++id) {
@@ -559,7 +564,9 @@ TEST(cm_plugin_meters) {
         h.set(kParamB1Thresh, linNorm(-50.0, -60.0, 0.0));
         h.set(kParamB2Thresh, linNorm(-55.0, -60.0, 0.0));
         h.set(kParamCompThresh, linNorm(-40.0, -60.0, 0.0));
+        h.set(kParamCompRatio, logNorm(4.0, 1.0, 20.0));
         h.set(kParamGateThresh, linNorm(-12.0, -60.0, 0.0));
+        h.set(kParamGateFloor, linNorm(-60.0, -60.0, 0.0));
         h.run(music(1.0));
         const double b1 = h.outputsMax[kOutB1Gr] * kGrMeterDb, b2 = h.outputsMax[kOutB2Gr] * kGrMeterDb;
         const double comp = h.outputsMax[kOutCompGr] * kGrMeterDb, gate = h.outputsMax[kOutGateGr] * kGrMeterDb;
