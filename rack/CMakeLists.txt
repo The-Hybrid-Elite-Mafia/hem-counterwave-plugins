@@ -144,6 +144,10 @@ hem_rack_plugin(AnalogTubeSaturator tubesat
   CORE ${RACK_DIR}/plugins/tubesat/TubeSaturatorParams.cpp ${RACK_DIR}/plugins/tubesat/TubeSaturatorEngine.cpp
   TEST ${RACK_DIR}/tests/test_tubesat.cpp)
 
+hem_rack_plugin(StereoDelay stereodelay
+  CORE ${RACK_DIR}/plugins/stereodelay/StereoDelayParams.cpp ${RACK_DIR}/plugins/stereodelay/StereoDelayEngine.cpp
+  TEST ${RACK_DIR}/tests/test_stereodelay.cpp)
+
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)
   add_custom_target(hem_rack_all DEPENDS ${HEM_RACK_PLUGINS} ${HEM_RACK_TESTS} validator)

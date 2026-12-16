@@ -5,6 +5,7 @@
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -130,6 +131,9 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
         }
     }
     applyChanged();
+    // host tempo for tempo-synced engines (delay times)
+    if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid) && data.processContext->tempo > 0.0)
+        engine_->setHostTempo(data.processContext->tempo);
     const int act = pendingAction_.exchange(-1, std::memory_order_acq_rel);
     if (act >= 0) engine_->action(act);
     // audition player: take a newly loaded clip once the retired slot is free to park the old one in (the message

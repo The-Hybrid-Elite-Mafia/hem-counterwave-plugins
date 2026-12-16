@@ -56,6 +56,8 @@ public:
     // returns true with the parameter index and plain value; the processor sends it to the host as an output
     // parameter change so the host can record it
     virtual bool outputParam(int& /*index*/, double& /*plain*/) { return false; }
+    // audio thread, before process(), when the host reports its tempo (beats per minute)
+    virtual void setHostTempo(double /*bpm*/) {}
 };
 
 } // namespace hem::rack
