@@ -25,6 +25,8 @@ struct PluginInfo {
     bool sidechain = false;            // second stereo input bus "Side-chain"
     std::function<std::unique_ptr<Engine>()> makeEngine;
     void (*buildUi)(UiBuilder&) = nullptr;
+    // the faceplate's HELP page: one line per entry ("" = blank line); also the source for the manual's quick guide
+    std::vector<std::string> help;
     // generic "every control does something" test: settings applied first (so e.g. a band's FREQ is audible because
     // its GAIN is up), and parameters proven by the plugin's own engine tests instead (with the reason in a comment)
     std::vector<std::pair<int, double>> testSetup;

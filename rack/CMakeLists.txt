@@ -101,6 +101,9 @@ hem_rack_plugin(Sub808Architect sub808
 hem_rack_plugin(TransientShaper transient
   CORE ${RACK_DIR}/plugins/transient/TransientParams.cpp ${RACK_DIR}/plugins/transient/TransientEngine.cpp
   TEST ${RACK_DIR}/tests/test_transient.cpp)
+hem_rack_plugin(MixBond mixbond
+  CORE ${RACK_DIR}/plugins/mixbond/MixBondParams.cpp ${RACK_DIR}/plugins/mixbond/MixBondEngine.cpp
+  TEST ${RACK_DIR}/tests/test_mixbond.cpp)
 
 # everything the rack CI builds and tests (the CounterWave / mixing plugins are not part of it)
 if(HEM_BUILD_PLUGINS)

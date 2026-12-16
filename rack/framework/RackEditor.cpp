@@ -18,10 +18,6 @@ using namespace VSTGUI;
 
 namespace hem::rack {
 
-namespace {
-constexpr double kZoom = 0.70; // 1676-wide plate -> 1173 px editor
-}
-
 // ------------------------------------------------------------------------------------------------ editor
 class RackEditor : public VSTGUIEditor, public UiContext {
 public:
@@ -31,7 +27,7 @@ public:
         if (c->info().buildUi) c->info().buildUi(probe);
         height_ = probe.height();
         if (probe.plate()) probe.plate()->forget();
-        ViewRect vr(0, 0, static_cast<int32>(kFrameW * kZoom + 0.5), static_cast<int32>(height_ * kZoom + 0.5));
+        ViewRect vr(0, 0, static_cast<int32>(kFrameW * c->editorZoom + 0.5), static_cast<int32>(height_ * c->editorZoom + 0.5));
         setRect(vr);
     }
     bool PLUGIN_API open(void* parent, const PlatformType& type) override {
@@ -43,7 +39,7 @@ public:
         ctl_->info().buildUi(b);
         plate_ = b.plate();
         frame->addView(plate_);
-        frame->setZoom(kZoom);
+        frame->setZoom(ctl_->editorZoom);
         frame->open(parent, type);
         timer_ = makeOwned<CVSTGUITimer>([this](CVSTGUITimer*) {
             ctl_->poll(Telemetry::kSlots);
@@ -65,7 +61,10 @@ public:
     const PluginInfo& info() const override { return ctl_->info(); }
     double norm(int p) const override { return ctl_->getParamNormalized(static_cast<ParamID>(p)); }
     float tele(int slot) const override { return ctl_->tele(slot); }
-    void beginEdit(int p) override { ctl_->beginEdit(static_cast<ParamID>(p)); }
+    void beginEdit(int p) override {
+        recordUndo();
+        ctl_->beginEdit(static_cast<ParamID>(p));
+    }
     void performEdit(int p, double n) override {
         userEdited();
         ctl_->setParamNormalized(static_cast<ParamID>(p), n);
@@ -126,6 +125,18 @@ public:
         }, name + "_" + plugin + ".wav", ctl_->audioDir());
     }
     std::string audioName() const override { return ctl_->audioName(); }
+    void cycleSize() override {
+        if (!frame) return;
+        static constexpr double sizes[4] = {0.55, 0.70, 0.85, 1.0};
+        int i = 0;
+        while (i < 3 && sizes[i] < ctl_->editorZoom - 1e-6) ++i;
+        ctl_->editorZoom = sizes[(i + 1) % 4];
+        frame->setZoom(ctl_->editorZoom);
+        ViewRect vr(0, 0, static_cast<int32>(frame->getWidth() + 0.5), static_cast<int32>(frame->getHeight() + 0.5));
+        setRect(vr);
+        if (plugFrame) plugFrame->resizeView(this, &vr);
+    }
+    double sizeNow() const override { return ctl_->editorZoom; }
     std::string statusText() const override {
         const std::string e = ctl_->exportStatus();
         return note_.empty() ? e : note_;

@@ -43,6 +43,7 @@ public:
     // renders the loaded file through a fresh engine on a worker thread; delta = also write what the plugin changed
     bool startExport(const std::string& path, bool delta, std::string& err);
     std::string exportStatus() const;           // "" when idle
+    double editorZoom = 0.70;                   // SIZE button choice (kept while the plugin is loaded)
 private:
     void exportJob(std::string path, bool delta, std::vector<double> plain);
     const PluginInfo& info_;

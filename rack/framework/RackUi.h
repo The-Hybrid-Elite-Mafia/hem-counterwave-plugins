@@ -82,7 +82,22 @@ public:
     virtual void exportAudio(bool /*withDeltaStem*/) {}
     virtual std::string audioName() const { return {}; }
     virtual std::string statusText() const { return {}; } // export progress / errors
+    // UNDO / REDO: every edit gesture (knob drag, button, preset, reset, A/B, preset file) is one step
+    void recordUndo();
+    void undo();
+    void redo();
+    bool canUndo() const { return !undo_.empty(); }
+    bool canRedo() const { return !redo_.empty(); }
+    // SIZE: cycles the editor through 55 / 70 / 85 / 100 % (the real editor resizes its window)
+    virtual void cycleSize() {}
+    virtual double sizeNow() const { return 0.70; }
+    // HELP page on/off
+    bool helpShown = false;
 private:
+    std::vector<double> current() const;
+    void restore(const std::vector<double>& v);
+    std::vector<std::vector<double>> undo_, redo_;
+    bool restoring_ = false;
     std::vector<double> snapshot_;
     std::vector<double> ab_[2];
     bool applying_ = false;
@@ -330,6 +345,9 @@ public:
     // the Elite Rack bottom bar: PRESET picker, SAVE, LOAD, A/B, LOAD AUDIO, play, pause, file status, RESET THIS SUITE,
     // MASTER / STEM EXPORT. Laid out across r.
     void studioBar(const VSTGUI::CRect& r);
+    // UNDO, REDO, SIZE, HELP buttons (the navy plates' top bar) laid out across r, and the HELP page itself
+    void toolBar(const VSTGUI::CRect& r);
+    void helpPage();
     void add(VSTGUI::CView* v);
 private:
     double h_ = kFrameH;

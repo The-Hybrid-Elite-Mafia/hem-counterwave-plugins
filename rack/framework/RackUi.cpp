@@ -86,6 +86,7 @@ void UiContext::applyPreset(int i) {
     const auto& inf = info();
     if (i < 0 || i >= static_cast<int>(inf.presets.size())) return;
     const Preset& pr = inf.presets[static_cast<std::size_t>(i)];
+    recordUndo();
     applying_ = true;
     if (pr.name == "Custom") {
         for (std::size_t p = 0; p < snapshot_.size() && p < inf.params.size(); ++p) set(static_cast<int>(p), snapshot_[p]);
@@ -106,7 +107,52 @@ void UiContext::applyPreset(int i) {
     lastPreset = i;
 }
 
+std::vector<double> UiContext::current() const {
+    std::vector<double> v(info().params.size());
+    for (std::size_t p = 0; p < v.size(); ++p) v[p] = norm(static_cast<int>(p));
+    return v;
+}
+
+void UiContext::restore(const std::vector<double>& v) {
+    const auto& inf = info();
+    restoring_ = true;
+    const bool was = applying_;
+    applying_ = true;
+    for (std::size_t p = 0; p < v.size() && p < inf.params.size(); ++p)
+        if (!inf.params[p].hidden && v[p] != norm(static_cast<int>(p))) set(static_cast<int>(p), v[p]);
+    applying_ = was;
+    restoring_ = false;
+}
+
+void UiContext::recordUndo() {
+    if (restoring_ || applying_) return;
+    auto v = current();
+    if (!undo_.empty() && undo_.back() == v) return;
+    undo_.push_back(std::move(v));
+    if (undo_.size() > 100) undo_.erase(undo_.begin());
+    redo_.clear();
+}
+
+void UiContext::undo() {
+    if (undo_.empty()) return;
+    redo_.push_back(current());
+    const auto v = undo_.back();
+    undo_.pop_back();
+    restore(v);
+    lastPreset = -1;
+}
+
+void UiContext::redo() {
+    if (redo_.empty()) return;
+    undo_.push_back(current());
+    const auto v = redo_.back();
+    redo_.pop_back();
+    restore(v);
+    lastPreset = -1;
+}
+
 void UiContext::resetAll() {
+    recordUndo();
     const auto& inf = info();
     for (std::size_t p = 0; p < inf.params.size(); ++p) {
         if (inf.params[p].hidden) continue;
@@ -116,6 +162,7 @@ void UiContext::resetAll() {
 }
 
 void UiContext::abToggle() {
+    recordUndo();
     const auto& inf = info();
     auto& cur = ab_[abSide];
     cur.resize(inf.params.size());
@@ -155,6 +202,9 @@ bool UiContext::applyPresetText(const std::string& text) {
     if (!std::getline(in, line)) return false;
     if (!line.empty() && line.back() == '\r') line.pop_back();
     if (line != inf.name) return false; // a preset from another plugin
+    recordUndo();
+    const bool was = applying_;
+    applying_ = true;
     while (std::getline(in, line)) {
         const auto t1 = line.find('\t');
         if (t1 == std::string::npos) continue;
@@ -163,6 +213,7 @@ bool UiContext::applyPresetText(const std::string& text) {
         if (idx < 0 || idx >= static_cast<int>(inf.params.size()) || inf.params[static_cast<std::size_t>(idx)].hidden) continue;
         setPlain(idx, v);
     }
+    applying_ = was;
     lastPreset = -1;
     return true;
 }
@@ -586,7 +637,7 @@ void NeedleMeter::draw(CDrawContext* c) {
         c->setLineWidth(1.6);
         c->drawLine(polar(pivot, R * 0.78, ang(f)), polar(pivot, R * 0.86, ang(f)));
         char b[16];
-        std::snprintf(b, sizeof b, m > 0 && !st_.reduction ? "+%g" : "%g", st_.reduction ? -m : m);
+        std::snprintf(b, sizeof b, m > 0 && !st_.reduction ? "+%g" : "%g", st_.reduction && m != 0.0 ? -m : m);
         const CPoint t = polar(pivot, R * 0.95, ang(f));
         plainText(c, CRect(t.x - 22, t.y - 9, t.x + 22, t.y + 9), b, std::clamp(face.getHeight() * 0.11, 10.0, 15.0),
                   red ? CColor(190, 30, 20, 255) : CColor(30, 26, 20, 255), kCenterText, true);
@@ -836,7 +887,7 @@ void UiBuilder::meterScale(const CRect& mr, MeterStyle st, const std::vector<dou
             f = std::clamp(f, 0.0, 1.0);
             const double y = st.reduction ? in.top + f * in.getHeight() : in.bottom - f * in.getHeight();
             char b[16];
-            std::snprintf(b, sizeof b, st.reduction ? "%.0f" : (m > 0 ? "+%.0f" : "%.0f"), st.reduction ? -m : m);
+            std::snprintf(b, sizeof b, st.reduction ? "%.0f" : (m > 0 ? "+%.0f" : "%.0f"), st.reduction && m != 0.0 ? -m : m);
             plainText(c, CRect(rr.left, y - 8, rr.right, y + 8), b, size, col::dim, rightSide ? kLeftText : kRightText, false);
         }
     });
@@ -1059,5 +1110,69 @@ void UiBuilder::studioBar(const CRect& r) {
     };
     add(ex);
 }
+
+namespace {
+class HelpPage : public RackView {
+public:
+    HelpPage(const CRect& r, UiContext& ctx) : RackView(r, ctx) { setVisible(false); }
+    bool tick() override {
+        if (ctx_.helpShown != isVisible()) {
+            setVisible(ctx_.helpShown);
+            setMouseEnabled(ctx_.helpShown);
+            return true;
+        }
+        return false;
+    }
+    void draw(CDrawContext* c) override {
+        const CRect r = getViewSize();
+        c->setDrawMode(kAntiAliasing | kNonIntegralMode);
+        c->setFillColor(CColor(8, 10, 13, 236));
+        if (auto p = owned(c->createRoundRectGraphicsPath(r, 14.0))) {
+            c->drawGraphicsPath(p, CDrawContext::kPathFilled);
+            c->setFrameColor(col::cyan);
+            c->setLineWidth(2.0);
+            c->drawGraphicsPath(p, CDrawContext::kPathStroked);
+        }
+        glowText(c, CRect(r.left + 40, r.top + 22, r.right - 40, r.top + 62), ctx_.info().name + "  -  HELP", 28.0, col::cyan, kLeftText);
+        std::vector<std::string> lines = ctx_.info().help;
+        if (lines.empty()) lines = {"Every knob: drag up / down (hold SHIFT for fine), mouse wheel, double-click = default.",
+                                    "The full guide for every control is in the HEM Elite Rack manual."};
+        lines.push_back("");
+        lines.push_back("Knobs: drag up / down (SHIFT = fine), mouse wheel steps, double-click = default.  Value boxes drag the same way.");
+        lines.push_back("Click anywhere on this page to close it.");
+        double y = r.top + 80;
+        const double lh = std::min(30.0, (r.getHeight() - 110.0) / std::max<std::size_t>(1, lines.size()));
+        for (const auto& l : lines) {
+            const bool head = !l.empty() && l.back() == ':';
+            plainText(c, CRect(r.left + 44, y, r.right - 44, y + lh), l, head ? 17.0 : 15.5, head ? col::amber : col::label, kLeftText, head);
+            y += lh;
+        }
+        setDirty(false);
+    }
+    void onMouseDownEvent(MouseDownEvent& e) override {
+        ctx_.helpShown = false;
+        e.consumed = true;
+    }
+};
+} // namespace
+
+void UiBuilder::toolBar(const CRect& r) {
+    UiContext* c = &ctx;
+    const double gap = 10.0, w = (r.getWidth() - 3 * gap) / 4.0;
+    const char* names[4] = {"UNDO", "REDO", "SIZE", "HELP"};
+    for (int i = 0; i < 4; ++i) {
+        auto* bt = new Button(CRect(r.left + i * (w + gap), r.top, r.left + i * (w + gap) + w, r.bottom), ctx, Button::Mode::Local, -1, 0, names[i], 14.0,
+                              i == 3 ? col::cyan : col::amber);
+        switch (i) {
+        case 0: bt->onPress = [c] { c->undo(); }; break;
+        case 1: bt->onPress = [c] { c->redo(); }; break;
+        case 2: bt->onPress = [c] { c->cycleSize(); }; break;
+        default: bt->onPress = [c] { c->helpShown = !c->helpShown; }; bt->litWhen = [c] { return c->helpShown; }; break;
+        }
+        add(bt);
+    }
+}
+
+void UiBuilder::helpPage() { add(new HelpPage(CRect(kPlateX0 + 40, kPlateY0 + 130, kPlateX1 - 40, y1() - 30), ctx)); }
 
 } // namespace hem::rack
