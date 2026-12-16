@@ -44,7 +44,6 @@ enum ParamId : std::uint32_t {
     kParamGroup,       // GROUP A..D
     kParamScopeAll, kParamScopeEq, kParamScopeDyn, kParamScopeGate, kParamScopeComp, kParamScopeInsert, kParamExcludeSc,
     kParamFocusAll,    // FOCUS: CURRENT (only the EXPANDed module) / ALL (the LINK SCOPE)
-    kParamPeakReset,   // hidden: each change clears the held output peaks
     kParamPreset,      // hidden: preset number
     // read-only outputs to the faceplate
     kOutInPeakL = 200, kOutInPeakR, kOutOutPeakL, kOutOutPeakR, // (dBFS + 60) / 60
@@ -482,7 +481,6 @@ inline std::array<double, kNumParams> defaultParams() {
     p[kParamScopeEq] = p[kParamScopeDyn] = p[kParamScopeGate] = p[kParamScopeComp] = p[kParamScopeInsert] = 0.0;
     p[kParamExcludeSc] = 0.0;
     p[kParamFocusAll] = 0.0;
-    p[kParamPeakReset] = 0.0;
     p[kParamPreset] = 0.0;
     return p;
 }
