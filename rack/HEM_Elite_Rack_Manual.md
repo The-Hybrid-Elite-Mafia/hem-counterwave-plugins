@@ -3,14 +3,20 @@
 Free plugins from The Hybrid Elite Mafia. Each one does one job, and every knob, button and meter on its plate
 really works. This one manual covers all of them.
 
-**Batch 1 (in this download):** Parametric EQ, Master Limiter, Sub-Bass & 808 Architect, Transient Shaper,
-MixBond, Tape Saturator, LevelPilot. More plates follow in later batches, and each gets its chapter here.
+**Batch 1:** Parametric EQ, Master Limiter, Sub-Bass & 808 Architect, Transient Shaper, MixBond, Tape Saturator,
+LevelPilot.
+**Batch 2 (new in 0.3.0):** Compressor, VCA Compressor, Optical Compressor, Tube Compressor, Analog Tube Saturator,
+Stereo Delay, Reverb. More plates follow in later batches, and each gets its chapter here.
 
-**New in version 0.2.0:** every plate now uses photoreal 3D controls (knobs, faders, buttons, lights and VU meters
+**New in version 0.3.0:** the seven batch-2 plugins, and lit buttons now show white lettering that always fits
+inside the button. Each batch now comes in its own zip (`HEM_Elite_Rack_Batch1_win.zip`,
+`HEM_Elite_Rack_Batch2_win.zip`) so the downloads stay small; install both.
+
+**Since version 0.2.0:** every plate uses photoreal 3D controls (knobs, faders, buttons, lights and VU meters
 rendered in Blender), a double-resolution frame that stays sharp on 4K and 200 % screens, and smoky glass with the
-circuit board faintly behind it. Every dial and slider now **starts at 0** unless the job needs a set value (a
-frequency, a time, a ratio, MIX at 100 %, the limiter's -1 dB ceiling). So a fresh plugin does nothing until you
-turn something up.
+circuit board faintly behind it. Every dial and slider **starts at 0** unless the job needs a set value (a
+frequency, a time, a ratio, MIX at 100 % on compressors, the limiter's -1 dB ceiling). So a fresh plugin does
+nothing until you turn something up. On the delay and the reverb, **MIX starts at DRY**: turn it up to hear them.
 
 ---
 
@@ -24,7 +30,7 @@ Open `INSTALL_PROMPT_FOR_PC_CLAUDE.md` (it comes with the zip), copy all of it, 
 PC and send it. Say yes when Windows asks "allow changes". Then do the "find them in your DAW" step below.
 
 ### By hand
-1. Unzip `HEM_Elite_Rack_win.zip`.
+1. Unzip `HEM_Elite_Rack_Batch1_win.zip` and `HEM_Elite_Rack_Batch2_win.zip`.
 2. Copy every `HEM_....vst3` folder into `C:\Program Files\Common Files\VST3`.
    Windows asks for permission; click **Continue**.
 3. Open your DAW and let it find the new plugins (next section).
@@ -40,7 +46,8 @@ PC and send it. Say yes when Windows asks "allow changes". Then do the "find the
 | **Studio One** | **Options > Locations > VST Plug-ins > Reset Blocklist**, then restart. They appear under **Effects > Hybrid Elite Mafia**. |
 
 ### Side-chain plugins
-MixBond, Transient Shaper, LevelPilot and the Sub-Bass & 808 Architect have a second input called **side-chain**:
+MixBond, Transient Shaper, LevelPilot, the Sub-Bass & 808 Architect, the Compressor, the VCA Compressor and the
+Optical Compressor have a second input called **side-chain**:
 another track (usually the kick or the beat) can control them.
 - **FL Studio:** on the track you want to feed in, right-click the send knob to the target mixer track and choose
   **Sidechain to this track only**. Then, in the plugin's wrapper menu, under **Processing**, set the input port of
@@ -232,13 +239,146 @@ mix. For rap use **Rap Verse Tight**.
 | **AUTOMATION** OFF / WRITE / READ | **WRITE** sends every ride to your DAW as automation on the "Ride" parameter (put that lane in write or touch mode). **READ** plays the lane back, so you can edit the rides by hand afterwards. |
 | **BYPASS** | Off with no clicks. |
 
+### 8. Compressor
+**For:** everyday compression: evening out vocals, controlling 808s, taming hi-hats, punching up drums.
+**Where:** any track or bus.
+**Quick start:** **Vocal Level** on a vocal, **808 Control** on 808s, **Drum Bus Punch** on drums. Then lower
+THRESHOLD until the COMPRESSION needle moves 3-6 dB.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** -60..0 dBFS | Where squeezing starts. Starts at 0 = nothing is touched. Turn it down until the needle moves. |
+| **RATIO** 1:1 / 2:1 / 4:1 / 8:1 / 12:1 / 20:1 / inf:1 | How hard it squeezes above the threshold. inf:1 holds the level at the threshold like a limiter. |
+| **ATTACK** 0.1-100 ms | How fast it grabs. Short tames peaks; 10-30 ms lets the hit punch through first. |
+| **RELEASE** 10 ms-2 s | How fast it lets go. Short = lively, long = smooth. |
+| **KNEE** HARD..SOFT (0-12 dB) | Soft starts squeezing gradually a little before the threshold. |
+| **MAKEUP** 0..+24 dB, **MIX** | Level back up; blend with the untouched sound (parallel compression). MIX starts at 100 %. |
+| **MODE** CLEAN / PUNCH / VINTAGE | CLEAN = transparent. PUNCH grabs 3x later and lets go faster (snappy hits). VINTAGE = feedback detector, softer knee and warm colour. |
+| **SIDECHAIN** OFF / HPF / EXT | OFF = the track itself. HPF = ignores lows below 100 Hz (no 808 pumping). EXT = another track on the side-chain pushes this one down (ducking). The small text says what it is listening to. |
+| Meters | IN / OUT peak LEDs with held peak, the COMPRESSION needle and the GAIN REDUCTION bar (dB turned down now, plus the recent max). |
+
+### 9. VCA Compressor
+**For:** fast, clean, punchy control: drum bus glue, the mix bus, kicks, 808s, up-front vocals.
+**Quick start:** **Drum Bus Glue** or **Mix Bus 2 dB**; for the classic "duck the music under the kick", put the
+kick on the side-chain and use **Duck Under Kick (EXT)**.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** -60..0 dBFS | Where squeezing starts. Starts at 0 = nothing is touched. |
+| **RATIO** 1:1 / 1.5:1 / 2:1 / 4:1 / 6:1 / 10:1 / 20:1 | 1.5-2:1 for glue, 4:1 firm, 10-20:1 heavy. |
+| **ATTACK** 0.1-30 ms, **RELEASE** 10-500 ms | Grab and let-go speeds. |
+| **KNEE** HARD..SOFT | Gradual start when turned toward SOFT. |
+| **MAKEUP** -12..+24 dB, **MIX** | Level after squeezing (can also turn down); parallel blend. |
+| **MODE** CLEAN / PUNCH / VINTAGE | Same as the Compressor. |
+| **SIDECHAIN** INT / HPF / EXT | INT = the track itself, HPF = ignores lows below 100 Hz, EXT = the side-chain input. |
+| Meters | **VU INPUT** and **VU OUTPUT** needles (average level, 0 VU = -18 dBFS), IN / OUT peak LEDs, GAIN REDUCTION bar. |
+
+### 10. Optical Compressor
+**For:** smooth, musical levelling: vocals, fiddle, banjo, bass, the body of an 808. It never sounds grabby.
+**Quick start:** **Smooth Vocal** or **Vocal Leveler**; aim for the lamps glowing softly and 3-6 dB on the bar.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** -40..0 dBFS | Where levelling starts. Starts at 0 = nothing is touched. |
+| **RATIO** 1.5:1 / 2:1 / 4:1 / 8:1 / 12:1 | How hard it levels. |
+| **ATTACK** 1-300 ms | The light cell also reacts slower to small changes by itself: that is the opto sound. |
+| **RELEASE** 10 ms-3 s | The fast part of letting go. After long loud parts the **PHOTO RESISTOR** stays dim and lets go slowly by itself (its memory), which keeps vocals even without pumping. |
+| **KNEE** SOFT / MED / HARD | How gradually it starts. Starts at HARD. |
+| **MAKEUP** -12..+24 dB, **MIX** | Level after levelling; parallel blend. |
+| **MODE** CLEAN / SMOOTH / VINTAGE | SMOOTH = softer knee and 1.6x longer release. VINTAGE = softer knee, feedback and warm colour. |
+| **SIDECHAIN** INT / HPF / EXT | As on the other compressors. |
+| Lamps | **OPTICAL CELL** and **LAMP** glow with the reduction, **PHOTO RESISTOR** with the slow memory. The CELL line says when it is in its slow release. |
+| Meters | VU INPUT / VU OUTPUT needles, IN / OUT LEDs, GAIN REDUCTION bar 0-24 dB. |
+
+### 11. Tube Compressor
+**For:** warm, thick compression with tube colour: vocals, 808s, buses, banjo.
+**Quick start:** **Warm Vocal**, **808 Fat Tube** or **Tube Glue Bus**.
+
+| Control | What it does |
+|---|---|
+| **POWER** | The whole unit on / off (off = untouched, uses no CPU). |
+| **BYPASS** | Takes out only the squeezing; the tube DRIVE stays (hear the colour alone). |
+| **CHARACTER** TUBE / OPTO / FET | TUBE = vari-mu: gentle just over the threshold and firmer the louder it gets. OPTO = light cell, smooth with slow memory release. FET = instant grab with a little bite. |
+| **OVERSAMPLE** (+ lamp) | Runs the tube at 2x for cleaner highs when driving hard (32 samples of latency; your DAW lines it up). |
+| **AUTO GAIN** (+ dB readout) | Turns the level back up by itself (what an average -18 dBFS level loses). |
+| **SETTINGS** | Opens the help page. A/B is in the bottom bar. |
+| **THRESHOLD** -50..0, **RATIO** 1.5:1-20:1, **ATTACK** 0.1-100 ms, **RELEASE** 30 ms-2.5 s | As on the other compressors. THRESHOLD starts at 0. |
+| **KNEE** SOFT..HARD | Starts at HARD (right). Turn left for a gradual start. |
+| **DRIVE** 0-10 | Tube saturation before the compressor (warm 2nd + 3rd harmonics). 0 = clean. |
+| **MIX** | Parallel blend. |
+| Meters | **VU L / VU R** (output), INPUT / OUTPUT LEDs, GAIN REDUCTION bar, three glowing tubes (follow the drive). |
+
+### 12. Analog Tube Saturator
+**For:** tube warmth, grit and fuzz: 808 harmonics that show up on phone speakers, bass grit, banjo bite, slide and
+harmonica drive, warm vocals.
+**Quick start:** **808 Harmonics**, **Banjo Bite**, **Harmonica Bullet Mic**, **Warm Vocal Glow**.
+
+| Control | What it does |
+|---|---|
+| **POWER** / **BYPASS** | POWER = whole unit on / off. BYPASS = compare with the dry sound while the tubes keep running. |
+| **TUBE TYPE** 12AX7 / 12AU7 / ECC83 | 12AX7 classic high gain, 12AU7 rounder with more headroom, ECC83 asymmetric and creamy. |
+| **MODE** OD / DIST / FUZZ | Overdrive, harder distortion, or rectifier-style fuzz. The readout shows how many dB go into the tube. |
+| **INPUT** ±24 dB | Level into the tubes. |
+| **DRIVE** 0-10 | How hard the tubes are pushed (up to +36 dB). More drive also lifts quiet parts. |
+| **SATURATION** 0-100 % | The tube's bias: more = more even (2nd) harmonics, the "tube" warmth. |
+| **TONE** ±12 dB | Tilt around 800 Hz: DARK (left) to BRIGHT (right). |
+| **MIX**, **OUTPUT** ±24 dB | Blend with the clean sound; final level. |
+| **FILTER** HPF / LPF | HPF cuts lows before the tubes (tighter); LPF smooths the fizz. OFF at their ends. |
+| Meters | VU L / VU R, IN / OUT LEDs, three tubes (input, saturation, output) and the WAVEFORM scope. |
+
+Everything runs 4x oversampled (48 samples of latency, lined up by your DAW).
+
+### 13. Stereo Delay
+**For:** echoes in time with the song: vocal throws, banjo / slide / fiddle repeats, ping pong, ambient washes.
+**Quick start:** **Vocal 1/4 Throw**, **Ping Pong 1/8**, **Banjo Dotted 1/8**. **MIX starts at DRY**: turn it up.
+
+| Control | What it does |
+|---|---|
+| **TIME L / TIME R** 1/64 .. 4 BARS | Echo length as a note value (T = triplet, D = dotted). The display's **< >** step TIME L. The lamps light with each side's repeats. |
+| **SYNC** + **BPM** | SYNC on = follows your song's tempo. Off = uses the BPM box (+ / - by 1 BPM). |
+| **FEEDBACK L / R** 0-100 % | How many repeats. 0 = one echo; 100 % holds forever without running away. |
+| **STEREO / PING PONG** | Repeats stay on their own side, or bounce across. |
+| **DELAY MODE** NORMAL / PING PONG / DUAL / WIDE | NORMAL = stereo in. PING PONG = the classic left-right bounce (always bounces). DUAL = two separate echoes of the mono sound (set different times for width). WIDE = the right side 12 ms later with opposite wobble. |
+| **HPF / LPF** | Shape every repeat (thinner / darker). OFF at their ends. |
+| **DAMPING** | Each repeat darker than the one before (like tape echo). |
+| **DIFFUSION** | Smears the repeats into a soft cloud. |
+| **MOD DEPTH / MOD RATE** 0.01-5 Hz | Tape-style wobble on the repeats. |
+| **WIDTH** MONO..200 % | Stereo width of the echoes. |
+| **MIX** DRY..WET | At 50 % the dry is full and the echoes are full; above that the dry fades. |
+| Meters | IN / OUT LEDs; the line under the modes shows both echo times in ms and the tempo in use. |
+
+### 14. Reverb
+**For:** space: halls, plates, rooms, chambers and amp springs.
+**Quick start:** **Vocal Plate** or **Vocal Hall** on vocals, **Banjo Room**, **Fiddle Chamber**, **Slide Guitar
+Spring**. **MIX starts at DRY**: turn it up (10-25 % is typical on an insert).
+
+| Control | What it does |
+|---|---|
+| **ALGORITHM** HALL / PLATE / ROOM / CHAMBER / SPRING | HALL big and smooth, PLATE bright and dense, ROOM short and close, CHAMBER in between, SPRING the boingy amp spring. **< >** or the buttons. |
+| **PRE-DELAY** 0-200 ms | A gap before the reverb starts (keeps vocals clear). |
+| **SIZE** 0.5-10 | How big the space is. |
+| **DECAY** 0.2-10 s | How long the tail rings (to -60 dB). Measured: it really rings that long. |
+| **DAMPING** 1k-20k | Lower = the highs die sooner (darker tail). 20k = open. |
+| **DIFFUSION** | How smooth and dense the tail is (low = grainy echoes). Starts at 70 %. |
+| **EARLY REFLECTIONS** | The first wall bounces. |
+| **MODULATION** 0-2 Hz | Slow wobble that keeps long tails from ringing metallic (0 = still). |
+| **LOW CUT / HIGH CUT** | Trim the reverb's lows (less mud) and highs (less hiss). OFF at their ends. |
+| **WIDTH** MONO..200 %, **MIX**, **OUTPUT** ±24 dB | Stereo spread of the reverb, blend, final level. |
+| **FREEZE** | Holds the tail forever; new sound stops going in. Turn it off to let it fade. |
+| **BYPASS** | Compare with the dry sound (no clicks). |
+| Screens | The **SPACE** picture draws the pre-delay, reflections and decay; VU INPUT / VU OUTPUT, IN / OUT LEDs, tail level. |
+
 ---
 
 ## Part 4. A good order on a vocal and on a mix
 
-**Vocal:** LevelPilot -> Parametric EQ -> (your compressor or MixBond with fast attack) -> Tape Saturator (light).
-**808:** Sub-Bass & 808 Architect (kick on the side-chain) -> Parametric EQ if needed.
-**Drums:** Transient Shaper -> Tape Saturator -> MixBond on the drum bus.
+**Vocal:** LevelPilot -> Parametric EQ -> Compressor or Optical Compressor -> Tube Compressor or Tape Saturator
+(light) -> sends to Stereo Delay and Reverb (or put them last on the track with a low MIX).
+**808:** Sub-Bass & 808 Architect (kick on the side-chain) -> Analog Tube Saturator (**808 Harmonics**) ->
+Parametric EQ if needed.
+**Banjo / slide / fiddle / harmonica:** Transient Shaper or VCA Compressor -> Analog Tube Saturator (light) ->
+Stereo Delay -> Reverb.
+**Drums:** Transient Shaper -> Tape Saturator -> MixBond or VCA Compressor on the drum bus.
 **Mix bus:** MixBond (2-3 dB) -> Tape Saturator (light) -> Parametric EQ (gentle, LINEAR PHASE) ->
 Master Limiter (last).
 
@@ -247,7 +387,8 @@ You never need them all. Add one when you hear the problem it solves.
 ## Part 5. If something goes wrong
 - **The plugin does not show up:** check the `.vst3` folders are in `C:\Program Files\Common Files\VST3`, then
   rescan (Part 1). In Audacity, make sure you clicked Enable in the Plugin Manager.
-- **No sound changes:** check the plugin isn't bypassed, and that MIX / DRY-WET isn't at 0 %.
+- **No sound changes:** check the plugin isn't bypassed or powered off, and that MIX / DRY-WET isn't at 0 % (the
+  delay and the reverb start at DRY on purpose). On the compressors, turn THRESHOLD down: at 0 nothing is touched.
 - **"EXT" or "MUSIC DETECT" does nothing:** the side-chain isn't connected (Part 1, side-chain). The plate tells you
   "no side-chain signal".
 - **Too loud / crunchy:** lower OUTPUT / TRIM, and keep the Master Limiter last on the master.

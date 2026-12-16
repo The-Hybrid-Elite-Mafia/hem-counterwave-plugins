@@ -1,0 +1,16 @@
+# HEM Elite Rack - which bundle goes into which batch zip (CI packaging). One zip per batch keeps every file under
+# GitHub's 100 MB limit. Format: <batch number> <bundle name without .vst3>
+1 HEM_ParamEq
+1 HEM_MasterLimiter
+1 HEM_Sub808Architect
+1 HEM_TransientShaper
+1 HEM_MixBond
+1 HEM_TapeSaturator
+1 HEM_LevelPilot
+2 HEM_Compressor
+2 HEM_VcaCompressor
+2 HEM_OpticalCompressor
+2 HEM_TubeCompressor
+2 HEM_AnalogTubeSaturator
+2 HEM_StereoDelay
+2 HEM_Reverb

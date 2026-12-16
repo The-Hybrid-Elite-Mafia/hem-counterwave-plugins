@@ -1,7 +1,8 @@
-# HEM Elite Rack - Windows VST3 builds (64-bit and 32-bit), every test + the Steinberg validator, one zip with both.
+# HEM Elite Rack - Windows VST3 builds (64-bit and 32-bit), every test + the Steinberg validator, one zip per batch
+# (rack/batches.txt) with both architectures in every bundle.
 # Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #
-# Runs on every push that touches the rack. A commit message containing [publish] also commits the zip to
+# Runs on every push that touches the rack. A commit message containing [publish] also commits the zips to
 # installers/rack/<version>/ on the branch that was built (after every test passed on both architectures).
 name: rack
 
@@ -61,10 +62,10 @@ jobs:
         with:
           name: rack_x86
           path: x86
-      - name: Merge 64-bit and 32-bit into one bundle per plugin, zip
+      - name: Merge 64-bit and 32-bit into one bundle per plugin, one zip per batch (rack/batches.txt)
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
+          New-Item -ItemType Directory -Force dist, zips | Out-Null
           foreach ($b in Get-ChildItem -Directory x64\*.vst3) {
             $n = $b.Name
             Copy-Item -Recurse $b.FullName "dist\$n"
@@ -74,11 +75,29 @@ jobs:
               if (-not (Test-Path "dist\$n\$f")) { throw "bundle layout wrong: dist\$n\$f missing" }
             }
           }
-          Compress-Archive -Path dist\* -DestinationPath HEM_Elite_Rack_win.zip
+          $batches = @{}
+          foreach ($line in Get-Content rack\batches.txt) {
+            if ($line -match '^\s*#' -or $line.Trim() -eq '') { continue }
+            $k, $name = $line.Trim() -split '\s+'
+            if (-not (Test-Path "dist\$name.vst3")) { throw "batches.txt names $name but the build has no $name.vst3" }
+            if (-not $batches.ContainsKey($k)) { $batches[$k] = @() }
+            $batches[$k] += "dist\$name.vst3"
+          }
+          $listed = $batches.Values | ForEach-Object { $_ } | ForEach-Object { Split-Path $_ -Leaf }
+          foreach ($b in Get-ChildItem -Directory dist\*.vst3) {
+            if ($listed -notcontains $b.Name) { throw "$($b.Name) is not in rack/batches.txt" }
+          }
+          foreach ($k in $batches.Keys) {
+            $z = "zips\HEM_Elite_Rack_Batch$($k)_win.zip"
+            Compress-Archive -Path $batches[$k] -DestinationPath $z
+            $mb = (Get-Item $z).Length / 1MB
+            "$z  $([math]::Round($mb, 1)) MB"
+            if ($mb -gt 95) { throw "$z is $mb MB: too close to GitHub's 100 MB file limit, split the batch" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: HEM_Elite_Rack_win
-          path: HEM_Elite_Rack_win.zip
+          path: zips
       - name: Publish to installers/rack/<version>/ ([publish] in the commit message)
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publish]')
         shell: pwsh
@@ -87,9 +106,10 @@ jobs:
           $v = [regex]::Match($h, 'RACK_VERSION_STR "([0-9.]+)"').Groups[1].Value
           $d = "installers\rack\$v"
           New-Item -ItemType Directory -Force $d | Out-Null
-          Copy-Item HEM_Elite_Rack_win.zip $d\
-          $sum = (Get-FileHash "$d\HEM_Elite_Rack_win.zip" -Algorithm SHA256).Hash.ToLower()
-          "$sum  HEM_Elite_Rack_win.zip" | Out-File -Encoding ascii "$d\SHA256SUMS.txt"
+          Copy-Item zips\*.zip $d\
+          Get-ChildItem $d\*.zip | Sort-Object Name | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File -Encoding ascii "$d\SHA256SUMS.txt"
           "Built by GitHub Actions run $env:GITHUB_RUN_ID from commit $env:GITHUB_SHA (MSVC x64 + x86, all rack tests and the VST3 validator passed on both)." | Out-File -Encoding ascii "$d\BUILD_INFO.txt"
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
