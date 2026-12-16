@@ -18,6 +18,12 @@ double wrap(double p) noexcept {
     if (p >= kTwoPi || p < 0.0) p -= kTwoPi * std::floor(p / kTwoPi);
     return p;
 }
+// Magnitude of a bounded audio phasor. std::abs(complex) is an overflow-safe hypot that MSVC's
+// 32-bit runtime makes very slow on some CPUs (the per-sample loop calls it ~44 times per sample);
+// these values never come near overflow, so the plain form is exact enough and much cheaper.
+inline double mag(const std::complex<double>& z) noexcept {
+    return std::sqrt(z.real() * z.real() + z.imag() * z.imag());
+}
 double smoothstep(double x, double a, double b) noexcept {
     const double t = std::clamp((x - a) / (b - a), 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
@@ -245,7 +251,7 @@ void HumCore::process(const float* const* in, float* const* out, int channels, i
                     auto& sh = p.sh[static_cast<std::size_t>(h)];
                     lg += aP * (d - lg);
                     sh += aS * (d - sh);
-                    p.mag[static_cast<std::size_t>(h)] += aP * (std::abs(sh) - p.mag[static_cast<std::size_t>(h)]);
+                    p.mag[static_cast<std::size_t>(h)] += aP * (mag(sh) - p.mag[static_cast<std::size_t>(h)]);
                     q *= q1;
                 }
             }
@@ -274,7 +280,7 @@ void HumCore::process(const float* const* in, float* const* out, int channels, i
                 const std::complex<double> d = 2.0 * x * zc;
                 longAvg_[base + hh] += aL * (d - longAvg_[base + hh]);
                 shortAvg_[base + hh] += aS * (d - shortAvg_[base + hh]);
-                magAvg_[base + hh] += aL * (std::abs(shortAvg_[base + hh]) - magAvg_[base + hh]);
+                magAvg_[base + hh] += aL * (mag(shortAvg_[base + hh]) - magAvg_[base + hh]);
             };
             for (int h = 1; h <= hMax; ++h) {
                 learn(static_cast<std::size_t>(h));

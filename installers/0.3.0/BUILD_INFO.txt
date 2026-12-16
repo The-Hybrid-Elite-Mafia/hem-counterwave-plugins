@@ -1,0 +1,1 @@
+Built by GitHub Actions run 49729922547 from commit 1294180d269afa1f0db649a1ba5121c9d6db9f3a (MSVC x64, all tests and the VST3 validator passed).

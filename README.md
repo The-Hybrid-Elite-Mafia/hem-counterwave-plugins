@@ -20,6 +20,119 @@ Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved
 Every plugin loads dead flat: the default output is the input (delayed by the reported latency), bit for bit, and so
 are BYPASS and 0 % / MIX 0. Nothing allocates, locks or touches files on the audio thread.
 
+## HEM mixing plugins (new engines, same faceplate treatment)
+
+Built from Steve's four mockups: every painted control is cut out of the art and put back as a real, working
+control. These use brand-new engines (the CounterWave engines only clean and repair).
+
+| Plugin | Kind | Latency | Status |
+|--------|------|---------|--------|
+| **HEM GraphicForge** | Ten-band graphic EQ (31 Hz-16 kHz, +-12 dB), ANALOG saturation, polarity, output trim, peak meters | 0 | Built and verified |
+| **HEM DepthMatrix** | Layered delay & reverb: 4 tape delays + 4 reverbs, routing matrix, 8-strip mixer | 0 | Built and verified |
+| **HEM ConsoleCore** | Console channel strip: preamp + THD, HP / LP, compressor, gate / expander, 4-band EQ, width, VU, side-chain | 0 | Built and verified |
+| **HEM ChannelMatrix** | Modular channel strip: PRE, EQ, dual-band dynamics, compressor, gate and a real VST3 INSERT slot in any order, MASTER, channel link | 0 + the insert's | Built and verified |
+
+### HEM GraphicForge: how to use it
+
+- **Sliders** (31 Hz .. 16 kHz, -12 to +12 dB). The ten bells are solved together, so the sound really lands on the
+  number in each box (tested with sine tones: within 0.4 dB on musical curves, 0.24 dB for one slider on its own).
+  Double-click = 0 dB, wheel = 0.5 dB, Shift = fine. Matched filters keep the 16 kHz band's shape at 44.1 kHz.
+- **EQ IN / OUT**, **ANALOG** (warm saturation: about 1 % harmonics at -6 dBFS, quiet parts untouched, anti-aliased),
+  **POLARITY L / R**, **OUTPUT** (-18 to +18 dB), **MASTER BYPASS** (lit = processing). Switches crossfade over 10 ms.
+- **TRIM**: shows the highest output peak since RESET; click the number to set OUTPUT so that peak lands at -1 dBFS.
+- **OUTPUT PEAK**: live needles in dBFS; the red lamp lights over 0 dBFS (CLIP RESET).
+- **PRESET** arrows (13 factory presets: EQ Clean, 808 Weight, Banjo Sparkle, Fiddle Air, Hi-Hat Crisp ...), **SAVE**
+  (a new User preset file in `%APPDATA%\HEM\GraphicForge\Presets`), **A / B**, **UNDO / REDO** (64 steps), **FLAT**, **HELP**.
+- Default load is the input bit for bit; nothing allocates on the audio thread; about 0.6 % of one core at 48 kHz.
+
+### HEM DepthMatrix: how to use it
+
+Signal flow: input -> the four delays (mixer strips 1-4) -> **ROUTING MATRIX** (each delay sends to PLATE, ROOM, HALL,
+HUGE and/or straight to the OUTPUT) -> the four reverbs come back on strips 5-8 -> **WET / DRY** -> **OUTPUT**.
+
+- **DELAY EDITOR** tabs pick which delay the knobs show. **TIME 1** = left echo, **TIME 2** = right echo (1 ms-2 s,
+  measured to the sample); **SYNC** puts them on the song tempo in notes (1/64 .. 2/1, dotted and triplet; the box under
+  SYNC = TIME 1's note). **FEEDBACK** (tape-toned, soft-saturated: stable even at 100 %), **OFFSET** (pulls left/right
+  apart), **MOD DEPTH / RATE** (tape wow and flutter).
+  - **DUAL ECHO** stereo echo; **TRIGGER ECHO** only the hits (AUTO: a 6 dB jump over the recent level) or only while
+    you hold **MANUAL** (dub throws), ENABLE off = everything; **SLAPBACK** one tape slap, **VSO** 7.5 / 15 / 30 IPS =
+    dark / classic / bright; **ENSEMBLE** six moving voices 5-40 ms behind, **NARROW .. WIDE**.
+- **REVERB EDITOR** tabs: PLATE, ROOM, HALL, HUGE (8-line feedback delay networks). **RT** = decay time to -60 dB
+  (0.1-20 s, measured within 20 %), **RT LOW** below 250 Hz, **RT HIGH** above 4 kHz, **PREDELAY** 0-500 ms, **SIZE**
+  50-200 % (the mockup printed "HUGE DECAY" on this knob for every reverb; it is the room size).
+- **ROUTING MATRIX**: 20 send knobs, OFF (fully left) or -48 .. +6 dB.
+- **Mixer strips**: fader +12 .. -48 dB (the mockup's scale printed -24 twice; fixed), bottom = silent; **HP** 20 Hz-1 kHz,
+  **LP** 1-20 kHz; **EN** off = that engine is switched off (no CPU); **SOLO** (solo in place), **MUTE**.
+- **INPUT / OUTPUT** -24 .. +24 dB with peak meters, **WET / DRY** (0 % = the input, bit for bit; it loads at 0 %), **LOCK MIX** (presets
+  and A/B keep your WET / DRY), **MASTER BYPASS**, 10 factory presets (Dub Throw, Country Slap, Banjo Space, Vocal Plate,
+  Fiddle Hall, Wide Ensemble ...), **SAVE**, **A / B**, **UNDO / REDO**, **HELP** (the ? button or HELP).
+- All 132 sound controls are proved wired through a simulated host. About 6-8 % of one core with all 8 engines running.
+
+### HEM ConsoleCore: how to use it
+
+Signal flow: **INPUT** preamp, then the four blocks in the **SIGNAL ORDER** row at the bottom (FILTER, DYNAMICS, EQ,
+OUTPUT; drag a block onto another place to reorder them).
+
+- **INPUT**: **LINE GAIN** -20 .. +20 dB (clean), **PAD** -20 dB, **POLARITY**, **ANALOG THD** 0-10 % (measured on a
+  1 kHz tone at -6 dBFS: 1 / 3 / 10 % land on 1.00 / 3.00 / 9.97 %), **PRE DRIVE** (the mockup's MIC GAIN: how hard the
+  analog stage is hit, with the level held, so it only changes the grit). **HP** (fully left = OFF, then 20 Hz-1 kHz) and
+  **LP** (1-20 kHz, fully right = OFF): -3 dB exactly on the number. **FAMILY MODE** CLASSIC = HP 18 / LP 12 dB per octave,
+  EXTENDED = 24 / 24. **FILTER SPLIT** ON = the filters are their own block, OFF = they run inside the EQ block.
+- **COMPRESSOR**: THRESHOLD, RATIO 1:1 .. INF:1, FAST ATTACK (0.5 ms; off = 10 ms), RELEASE 10 ms-2 s, soft knee.
+  **GATE / EXPAND**: GATE drops the quiet parts by RANGE (0-60 dB); EXPAND turns them down 2 dB per dB under THRESHOLD.
+  Each has its own GR meter. **DYNAMICS ENABLE**, **POST EQ** (lit = dynamics after the EQ; it swaps the two blocks).
+- **ROUTING** = what the dynamics listen to: PRE (the preamp), INS (their own input), POST (the compressor listens to its
+  own output, the softer vintage feel). **EXT SC** / **INT-EXT** = the host's side-chain input (falls back to INT when the
+  host has nothing connected). **EQ TO SC** = the EQ shapes what the dynamics hear instead of the sound.
+- **FOUR-BAND EQ**: LF and HF shelf or bell, LMF and HMF bells with Q, +-18 dB (gains land exactly on the number).
+  **CHARACTER** A keeps the bell width, B narrows it as you boost. **EQ SOLO** = hear only what the EQ changes.
+- **MASTER**: **OUTPUT** fader +18 .. -36 dB, bottom = silent, with the output peak meter beside it (the mockup's scale was
+  uneven; it is now even). **WIDTH** 0-200 % above **PROTECT LOWS** (the lows stay put), **MAX WIDTH** = the widest it can
+  go while staying mono-safe, **REVERSE L/R** (the mockup's glyph was unclear), **VU SOURCE** IN / OUT, **CLIP** lamp
+  (over 0 dBFS, held until **CLIP RESET**; the mockup had a dead PRESET plaque there), **MASTER BYPASS**.
+- **VU**: 0 VU = -18 dBFS sine, 300 ms ballistics, a real VU scale (the mockup's numbers were in the wrong places).
+- **PRESETS**: 11 factory (Neutral = the default, every dial at 0; 808 Keeper, Banjo Bite, Vocal Up Front, Fiddle Air, Harmonica Tame, Slide Guitar
+  Sheen, Trap Hats Crisp, Bus Glue, Analog Warmth, Studio Clean = the painted setting), **SAVE** (`%APPDATA%\HEM\ConsoleCore\Presets`), **A / B**,
+  **UNDO / REDO**, **HELP**.
+- All 44 sound controls are proved wired through a simulated host (VU SOURCE proved silent: it only picks the meter).
+  Default load peaks well under 0 dBFS, MASTER BYPASS = the input bit for bit, about 1.5 % of one core, nothing
+  allocates on the audio thread.
+
+### HEM ChannelMatrix: how to use it
+
+Signal flow: **INPUT** fader, then six modules left to right in the coloured tabs (PRE, EQ, DUAL DYNAMICS, COMPRESSOR,
+GATE, INSERT by default; drag a tab onto another place to reorder, 720 orders), then **MASTER** (WIDTH, LIMITER, OUTPUT).
+
+- **Every module**: power button = **ENABLE** (dark = skipped, no CPU); **EXPAND** = make it the CURRENT module (click its
+  tab does the same; the arrows at the ends of the tab row move the CURRENT module); **STEREO / DUAL / M/S** (DUAL =
+  left and right dynamics work on their own, so it is greyed on PRE, EQ and INSERT).
+- **PRE**: SATURATION amount + ODD / EVEN / DENSE / EXTREME, **HP** and **LP** (fully left / right = OFF), **SLOPE** 6-24 dB
+  per octave, **RESONANCE**, **LOW BUMP** off / +2 / +4 dB.
+- **EQ**: four bands with FREQ, GAIN (+-18 dB), Q; LOW / HIGH SHELF or BELL, LOW-MID / HIGH-MID WIDE, NARROW or PARAM.
+- **DUAL DYNAMICS**: BAND 1 (lows below FREQ) and BAND 2 (highs above FREQ), each COMP / EXPAND / LIMIT at THRESH with
+  OUTPUT, a GR meter and a headphone LISTEN button.
+- **COMPRESSOR**: THRESHOLD, RATIO, ATTACK, RELEASE, MIX (parallel), OUTPUT, CHARACTER VCA / FET / OPT / SOFT, SIDECHAIN
+  filter LOW SHELF / BELL / HP with FREQ and Q, LISTEN.
+- **GATE**: GATE or EXPAND, THRESHOLD (opens), CLOSE (shuts; the mockup's third knob), FLOOR, ATTACK, RELEASE, SC HP /
+  SC LP filters with their FREQ knobs, LISTEN, LINK (listens through the compressor's side-chain filter).
+- **INSERT**: pick any VST3 effect installed on the computer (the list comes from the standard VST3 folders; SCAN looks
+  again). It runs inside the strip with its own latency reported to the host; click the INSERT screen to open its own
+  window (Windows). DRY/WET + MIX blends it, SIDECHAIN MAIN / EXT, LISTEN = hear only what it changes. The inserted
+  plug-in and its settings are saved with the project; a missing plug-in is named on the screen instead of failing.
+- **MASTER**: WIDTH 0-200 %, MONITOR STEREO / MONO / L / R / M / S, LIMITER (-0.3 dBFS ceiling), POLARITY, INPUT and
+  OUTPUT faders (+18 .. -24 dB, bottom = silent), the output meter (the top mark is 0 dBFS; held peaks until PEAK RESET),
+  VU with IN / OUT / GR source and **VU CAL** (the mockup's unlabelled knob), MASTER BYPASS (lit = processing).
+- **CHANNEL LINK** (bottom row): every ChannelMatrix open in the same program gets a CH number. LINK + GROUP A-D ties
+  channels together live; LINK SCOPE (ALL, EQ, DYN, GATE, COMP, INSERT), EXCLUDE SIDECHAIN and FOCUS CURRENT / ALL pick
+  what follows. **COPY** FROM / TO copies once (this channel's scope decides what). **EXT SIDECHAIN**: KEY SOURCE INT /
+  EXT, CHANNEL L+R / L / R / M / S, key HP (100 Hz) and LP (8 kHz). The four tabs open help pages.
+- **PRESETS**: 11 factory (Neutral = the default, every dial at 0; 808 Sub Control, Banjo Pop, Fiddle Silk, Harmonica Smooth, Slide Guitar Glide,
+  Trap Hat Shine, Lead Vocal Forward, Bagpipe Tame, Mix Bus Glue, Studio Clean = the painted setting), click the name for the list, **SAVE**
+  (`%APPDATA%\HEM\ChannelMatrix\Presets`), **A / B**, **UNDO / REDO** (64 steps), **HELP**.
+- All 85 controls are proved wired through a simulated host with a real VST3 (HEM GraphicForge) in the INSERT: 82 change
+  the sound exactly as the engine does, 3 only change meters or routing. MASTER BYPASS = the input bit for bit; the
+  insert's latency (HEM Sibilance Zero, 5119 samples) is reported and the dry path is aligned with it.
+
 ## HEM Analysis Meters: how to use it
 
 Put it last on the cleaned track. For the DNA verdict, the Correction Budget and the residual, send the **untouched

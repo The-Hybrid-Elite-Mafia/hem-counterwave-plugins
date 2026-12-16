@@ -3,6 +3,7 @@
 #include "HemViews.h"
 
 #include "vstgui/lib/cfont.h"
+#include "vstgui/lib/cgraphicspath.h"
 #include "vstgui/lib/events.h"
 
 #include <algorithm>
@@ -68,12 +69,38 @@ void FilmKnob::draw(CDrawContext* ctx) {
     const float v = std::clamp(getValueNormalized(), 0.0f, 1.0f);
     const double deg = sweep0_ + (sweep1_ - sweep0_) * v;
     const double pos = std::clamp((deg - kStartDeg) / (kEndDeg - kStartDeg), 0.0, 1.0);
-    drawFrame(ctx, strip_, frames_, static_cast<int>(std::lround(pos * static_cast<double>(frames_ - 1))), r);
-    // amber value arc just outside the cap (the plate's own ring stays as the scale)
-    if (arcRadius_ > 0.0 && v > 0.0f) {
-        const CPoint c = r.getCenter();
-        drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 4.0, CColor(255, 140, 0, 70));
-        drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 1.6, kAmber);
+    if (strip_) drawFrame(ctx, strip_, frames_, static_cast<int>(std::lround(pos * static_cast<double>(frames_ - 1))), r);
+    const CPoint c = r.getCenter();
+    if (arcW_ > 0.0 || ptrW_ > 0.0) ctx->setDrawMode(kAntiAliasing | kNonIntegralMode); // live-drawn arc and pointer
+    if (arcRadius_ > 0.0 && arcW_ <= 0.0) {
+        // amber value arc just outside the cap (the plate's own ring stays as the scale)
+        if (v > 0.0f) {
+            drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 4.0, CColor(255, 140, 0, 70));
+            drawArcLine(ctx, c, arcRadius_, sweep0_, deg, 1.6, kAmber);
+        }
+    } else if (arcRadius_ > 0.0) {
+        // glowing arc in the knob's well, from arcFrom to the value
+        const double from = sweep0_ + (sweep1_ - sweep0_) * std::clamp(static_cast<double>(arcFrom_), 0.0, 1.0);
+        const double a0 = std::min(from, deg), a1 = std::max(from, deg);
+        if (a1 - a0 > 0.5) {
+            const CColor& k = arcCol_;
+            drawArcLine(ctx, c, arcRadius_, a0, a1, arcW_ * 3.2, CColor(k.red, k.green, k.blue, 40));
+            drawArcLine(ctx, c, arcRadius_, a0, a1, arcW_ * 1.9, CColor(k.red, k.green, k.blue, 90));
+            drawArcLine(ctx, c, arcRadius_, a0, a1, arcW_, k);
+            drawArcLine(ctx, c, arcRadius_, a0, a1, std::max(0.8, arcW_ * 0.35),
+                        CColor(static_cast<uint8_t>(std::min(255, k.red + 120)), static_cast<uint8_t>(std::min(255, k.green + 60)),
+                               static_cast<uint8_t>(std::min(255, k.blue + 60)), 200));
+        }
+    }
+    if (ptrW_ > 0.0 && ptrR1_ > ptrR0_) {
+        const CPoint p0 = polar(c, ptrR0_, deg), p1 = polar(c, ptrR1_, deg);
+        ctx->setLineStyle(kLineSolid);
+        ctx->setFrameColor(CColor(ptrCol_.red, ptrCol_.green, ptrCol_.blue, 70));
+        ctx->setLineWidth(ptrW_ * 2.6);
+        ctx->drawLine(p0, p1);
+        ctx->setFrameColor(ptrCol_);
+        ctx->setLineWidth(ptrW_);
+        ctx->drawLine(p0, p1);
     }
     setDirty(false);
 }
@@ -331,6 +358,211 @@ void LampButton::onMouseCancelEvent(MouseCancelEvent& e) {
         if (onPress_) onPress_(false);
     }
     e.consumed = true;
+}
+
+
+// ------------------------------------------------------------------------------------------------ VFader
+VFader::VFader(const CRect& r, IControlListener* l, int32_t controlTag, CBitmap* cap, float defaultValue, const CColor& glow)
+    : CControl(r, l, controlTag), cap_(cap), default_(defaultValue), glow_(glow) {
+    setDefaultValue(defaultValue);
+    setWantsFocus(false);
+    yTop_ = r.top;
+    yBottom_ = r.bottom;
+    yMid_ = r.getCenter().y;
+    cx_ = r.getCenter().x;
+    slotBottom_ = r.bottom;
+}
+
+double VFader::rowOf(float v) const {
+    const double c = std::clamp(static_cast<double>(v), 0.0, 1.0);
+    return c >= 0.5 ? yMid_ + (yTop_ - yMid_) * (c - 0.5) * 2.0 : yMid_ + (yBottom_ - yMid_) * (0.5 - c) * 2.0;
+}
+
+float VFader::valueAtRow(double y) const {
+    double v = 0.0;
+    if (y <= yMid_) v = 0.5 + 0.5 * (yMid_ - y) / std::max(1.0, yMid_ - yTop_);
+    else v = 0.5 - 0.5 * (y - yMid_) / std::max(1.0, yBottom_ - yMid_);
+    return static_cast<float>(std::clamp(v, 0.0, 1.0));
+}
+
+void VFader::draw(CDrawContext* ctx) {
+    const double y = rowOf(getValueNormalized());
+    // glowing fill from the slot bottom up to the cap (like the faceplate)
+    const double half = slotW_ / 2.0;
+    if (slotBottom_ - y > 1.0) {
+        ctx->setFillColor(CColor(glow_.red, glow_.green, glow_.blue, 22));
+        ctx->drawRect(CRect(cx_ - half - 5.0, y, cx_ + half + 5.0, slotBottom_ + 3.0), kDrawFilled);
+        ctx->setFillColor(CColor(glow_.red, glow_.green, glow_.blue, 45));
+        ctx->drawRect(CRect(cx_ - half - 2.0, y, cx_ + half + 2.0, slotBottom_ + 1.5), kDrawFilled);
+        ctx->setFillColor(CColor(glow_.red, glow_.green, glow_.blue, 200));
+        ctx->drawRect(CRect(cx_ - half + 1.5, y, cx_ + half - 1.5, slotBottom_ - 1.5), kDrawFilled);
+        ctx->setFillColor(CColor(static_cast<uint8_t>(std::min(255, glow_.red + 90)), static_cast<uint8_t>(std::min(255, glow_.green + 40)),
+                                 static_cast<uint8_t>(std::min(255, glow_.blue + 60)), 160));
+        ctx->drawRect(CRect(cx_ - 1.5, y, cx_ + 1.5, slotBottom_ - 3.0), kDrawFilled);
+    }
+    if (cap_) {
+        const double w = cap_->getWidth(), h = cap_->getHeight();
+        cap_->draw(ctx, CRect(cx_ - w / 2.0, y - h / 2.0 + capDy_, cx_ + w / 2.0, y + h / 2.0 + capDy_));
+    }
+    setDirty(false);
+}
+
+void VFader::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    if (e.clickCount == 2) {
+        beginEdit();
+        setValueNormalized(default_);
+        valueChanged();
+        endEdit();
+        invalid();
+        if (readout_) readout_(this);
+        e.consumed = true;
+        return;
+    }
+    const double y = rowOf(getValueNormalized());
+    const double capH = cap_ ? cap_->getHeight() * 0.5 : 20.0;
+    dragging_ = true;
+    fine_ = e.modifiers.has(ModifierKey::Shift);
+    fineStartY_ = e.mousePosition.y;
+    fineStartV_ = getValueNormalized();
+    beginEdit();
+    if (std::abs(e.mousePosition.y - y) <= capH * 0.6 || fine_) {
+        grab_ = e.mousePosition.y - y; // grabbed the cap: no jump
+    } else {
+        grab_ = 0.0; // clicked the slot: jump there
+        setValueNormalized(valueAtRow(e.mousePosition.y));
+        valueChanged();
+        invalid();
+    }
+    if (readout_) readout_(this);
+    e.consumed = true;
+}
+
+void VFader::onMouseMoveEvent(MouseMoveEvent& e) {
+    if (!dragging_) return;
+    float v = 0.0f;
+    if (fine_) v = std::clamp(fineStartV_ + static_cast<float>((fineStartY_ - e.mousePosition.y) / 1200.0), 0.0f, 1.0f);
+    else v = valueAtRow(e.mousePosition.y - grab_);
+    if (v != getValueNormalized()) {
+        setValueNormalized(v);
+        valueChanged();
+        invalid();
+        if (readout_) readout_(this);
+    }
+    e.consumed = true;
+}
+
+void VFader::onMouseUpEvent(MouseUpEvent& e) {
+    if (!dragging_) return;
+    dragging_ = false;
+    endEdit();
+    e.consumed = true;
+}
+
+void VFader::onMouseCancelEvent(MouseCancelEvent& e) {
+    if (dragging_) {
+        dragging_ = false;
+        endEdit();
+    }
+    e.consumed = true;
+}
+
+void VFader::onMouseWheelEvent(MouseWheelEvent& e) {
+    const float step = e.modifiers.has(ModifierKey::Shift) ? 0.1f / 24.0f : 0.5f / 24.0f; // 0.1 / 0.5 dB on a +-12 dB fader
+    const float v = std::clamp(getValueNormalized() + (e.deltaY > 0 ? step : -step), 0.0f, 1.0f);
+    beginEdit();
+    setValueNormalized(v);
+    valueChanged();
+    endEdit();
+    invalid();
+    if (readout_) readout_(this);
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ SelectButton
+SelectButton::SelectButton(const CRect& r, IControlListener* l, int32_t controlTag, CBitmap* frames2, Mode mode, float target, bool invertLamp)
+    : CControl(r, l, controlTag), bmp_(frames2), mode_(mode), target_(target), invert_(invertLamp) {
+    setWantsFocus(false);
+}
+
+bool SelectButton::lit() const {
+    if (mode_ == Mode::Exact) return std::abs(getValueNormalized() - target_) < 0.02f;
+    const bool on = getValueNormalized() > 0.5f;
+    if (mode_ == Mode::Select) return on == (target_ > 0.5f);
+    return on != invert_;
+}
+
+void SelectButton::draw(CDrawContext* ctx) {
+    drawFrame(ctx, bmp_, 2, lit() ? 1 : 0, getViewSize());
+    setDirty(false);
+}
+
+void SelectButton::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    const float v = mode_ != Mode::Toggle ? target_ : (getValueNormalized() > 0.5f ? 0.0f : 1.0f);
+    beginEdit();
+    setValueNormalized(v);
+    valueChanged();
+    endEdit();
+    invalid();
+    e.consumed = true;
+}
+
+// ------------------------------------------------------------------------------------------------ HotSpot
+void HotSpot::draw(CDrawContext* ctx) {
+    if (pressed_ || lit_) {
+        CRect r = getViewSize();
+        r.inset(1.5, 1.5);
+        ctx->setDrawMode(kAntiAliasing);
+        auto path = owned(ctx->createGraphicsPath());
+        if (path) {
+            path->addRoundRect(r, radius_);
+            ctx->setLineWidth(pressed_ ? 2.5 : 1.6);
+            ctx->setFrameColor(CColor(0, 240, 255, pressed_ ? 230 : 170));
+            ctx->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            if (pressed_) {
+                ctx->setFillColor(CColor(0, 240, 255, 40));
+                ctx->drawGraphicsPath(path, CDrawContext::kPathFilled);
+            }
+        }
+    }
+    setDirty(false);
+}
+
+void HotSpot::onMouseDownEvent(MouseDownEvent& e) {
+    if (!e.buttonState.isLeft()) return;
+    pressed_ = true;
+    invalid();
+    if (onPress_) onPress_();
+    e.consumed = true;
+}
+
+void HotSpot::onMouseUpEvent(MouseUpEvent& e) {
+    if (pressed_) {
+        pressed_ = false;
+        invalid();
+    }
+    e.consumed = true;
+}
+
+void HotSpot::onMouseCancelEvent(MouseCancelEvent& e) {
+    if (pressed_) {
+        pressed_ = false;
+        invalid();
+    }
+    e.consumed = true;
+}
+
+void drawGlowText(CDrawContext* ctx, const CRect& r, const char* text, double size, const CColor& col, CHoriTxtAlign align) {
+    ctx->setFont(font(size));
+    ctx->setFontColor(CColor(col.red, col.green, col.blue, 50));
+    for (const CPoint d : {CPoint(-1, 0), CPoint(1, 0), CPoint(0, -1), CPoint(0, 1)}) {
+        CRect g = r;
+        g.offset(d.x, d.y);
+        ctx->drawString(text, g, align, true);
+    }
+    ctx->setFontColor(col);
+    ctx->drawString(text, r, align, true);
 }
 
 // ------------------------------------------------------------------------------------------------ LED column
