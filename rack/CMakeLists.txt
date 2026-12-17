@@ -255,6 +255,9 @@ target_include_directories(hem_rack_monitorsphere_core PUBLIC ${RACK_DIR}/plugin
 hem_rack_plugin(StrikeClamp strikeclamp
   CORE ${RACK_DIR}/plugins/strikeclamp/StrikeClampParams.cpp ${RACK_DIR}/plugins/strikeclamp/StrikeClampEngine.cpp
   TEST ${RACK_DIR}/tests/test_strikeclamp.cpp)
+hem_rack_plugin(VoicePress voicepress
+  CORE ${RACK_DIR}/plugins/voicepress/VoicePressParams.cpp ${RACK_DIR}/plugins/voicepress/VoicePressEngine.cpp
+  TEST ${RACK_DIR}/tests/test_voicepress.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
