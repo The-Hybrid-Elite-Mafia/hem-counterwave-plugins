@@ -41,3 +41,4 @@
 6 HEM_ImpactCrown
 6 HEM_ImpactGuide
 6 HEM_MasterCouncil
+6 HEM_MonitorSphere
