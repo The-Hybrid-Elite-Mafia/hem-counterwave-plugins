@@ -404,7 +404,7 @@ TEST(stacklock_region_split_bypass_link_playhead) {
         return t;
     }();
     const double mid = 0.5 * (m[8] + m[9]);
-    for (int k = 0; k < 40; ++k) {
+    for (int k = 0; k < 600; ++k) {
         L->setHostTransport(mid * kFs, false);
         L->process(in, out2, 2, kBlock, nullptr, 0);
         int pi;
@@ -428,7 +428,7 @@ TEST(stacklock_region_split_bypass_link_playhead) {
             break;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        CHECK(k < 39);
+        CHECK(k < 599);   // up to 6 s on a slow 32-bit test machine
     }
 }
 

@@ -466,10 +466,11 @@ void StackLockEngine::work() {
             int e = kCapReady;
             if (state_.compare_exchange_strong(e, kCapAnalysing)) doAnalyse();
         }
+        // the region under the playhead first: it should follow playback without waiting for a render
+        linkPlayhead();
         maybeRender();
         if (cancel_.load() && busy_.load() == 0) cancel_.store(false);
         if (seenKey_ != renderedKey_ && myCap_ && pa_[kRef].load() <= 0.5) pending = true;
-        linkPlayhead();
         if (reqExport_.exchange(0)) doExport();
         seenGen_.store(g);
         upToDate_.store(!pending && gen_.load() == g);
