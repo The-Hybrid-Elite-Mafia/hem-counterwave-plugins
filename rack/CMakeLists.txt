@@ -261,6 +261,9 @@ hem_rack_plugin(VoicePress voicepress
 hem_rack_plugin(SilkContour silkcontour
   CORE ${RACK_DIR}/plugins/silkcontour/SilkContourParams.cpp ${RACK_DIR}/plugins/silkcontour/SilkContourEngine.cpp
   TEST ${RACK_DIR}/tests/test_silkcontour.cpp)
+hem_rack_plugin(MotionField motionfield
+  CORE ${RACK_DIR}/plugins/motionfield/MotionFieldParams.cpp ${RACK_DIR}/plugins/motionfield/MotionFieldEngine.cpp
+  TEST ${RACK_DIR}/tests/test_motionfield.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
