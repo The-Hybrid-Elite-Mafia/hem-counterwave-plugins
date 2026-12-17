@@ -34,3 +34,4 @@
 5 HEM_DrumKey
 5 HEM_BandMotion
 5 HEM_ChamberPlate
+5 HEM_ChoirForge

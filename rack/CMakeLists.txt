@@ -225,6 +225,10 @@ target_include_directories(hem_rack_bandmotion_core PUBLIC ${RACK_DIR}/plugins/e
 hem_rack_plugin(ChamberPlate chamberplate
   CORE ${RACK_DIR}/plugins/chamberplate/ChamberPlateParams.cpp ${RACK_DIR}/plugins/chamberplate/ChamberPlateEngine.cpp
   TEST ${RACK_DIR}/tests/test_chamberplate.cpp)
+hem_rack_plugin(ChoirForge choirforge
+  CORE ${RACK_DIR}/plugins/choirforge/ChoirForgeParams.cpp ${RACK_DIR}/plugins/choirforge/ChoirForgeEngine.cpp
+  TEST ${RACK_DIR}/tests/test_choirforge.cpp)
+target_include_directories(hem_rack_choirforge_core PUBLIC ${RACK_DIR}/plugins/voiceshared)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
