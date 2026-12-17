@@ -281,6 +281,13 @@ target_include_directories(hem_rack_tonecompass_core PUBLIC ${RACK_DIR}/plugins/
 hem_rack_plugin(StemCouncil stemcouncil
   CORE ${RACK_DIR}/plugins/stemcouncil/StemCouncilParams.cpp ${RACK_DIR}/plugins/stemcouncil/StemCouncilEngine.cpp
   TEST ${RACK_DIR}/tests/test_stemcouncil.cpp)
+hem_rack_plugin(StackLock stacklock
+  CORE ${RACK_DIR}/plugins/stacklock/StackLockParams.cpp ${RACK_DIR}/plugins/stacklock/StackLockCore.cpp
+       ${RACK_DIR}/plugins/stacklock/StackLockEngine.cpp
+  TEST ${RACK_DIR}/tests/test_stacklock.cpp)
+target_include_directories(hem_rack_stacklock_core PUBLIC ${RACK_DIR}/plugins/voiceshared)
+find_package(Threads REQUIRED)
+target_link_libraries(hem_rack_stacklock_core PUBLIC Threads::Threads)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)

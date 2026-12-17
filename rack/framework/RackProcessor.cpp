@@ -139,6 +139,9 @@ tresult PLUGIN_API RackProcessor::process(ProcessData& data) {
     // host tempo for tempo-synced engines (delay times)
     if (data.processContext && (data.processContext->state & ProcessContext::kTempoValid) && data.processContext->tempo > 0.0)
         engine_->setHostTempo(data.processContext->tempo);
+    if (data.processContext)
+        engine_->setHostTransport(static_cast<double>(data.processContext->projectTimeSamples),
+                                  (data.processContext->state & ProcessContext::kPlaying) != 0);
     const int act = pendingAction_.exchange(-1, std::memory_order_acq_rel);
     if (act >= 0) engine_->action(act);
     // audition player: take a newly loaded clip once the retired slot is free to park the old one in (the message
