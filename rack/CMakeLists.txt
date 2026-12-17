@@ -274,6 +274,10 @@ hem_rack_plugin(PeakCitadel peakcitadel
   CORE ${RACK_DIR}/plugins/peakcitadel/PeakCitadelParams.cpp ${RACK_DIR}/plugins/peakcitadel/PeakCitadelEngine.cpp
   TEST ${RACK_DIR}/tests/test_peakcitadel.cpp)
 target_include_directories(hem_rack_peakcitadel_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+hem_rack_plugin(ToneCompass tonecompass
+  CORE ${RACK_DIR}/plugins/tonecompass/ToneCompassParams.cpp ${RACK_DIR}/plugins/tonecompass/ToneCompassEngine.cpp
+  TEST ${RACK_DIR}/tests/test_tonecompass.cpp)
+target_include_directories(hem_rack_tonecompass_core PUBLIC ${RACK_DIR}/plugins/eqshared)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)

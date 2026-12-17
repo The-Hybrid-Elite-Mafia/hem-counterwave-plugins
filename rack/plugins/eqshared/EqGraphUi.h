@@ -40,6 +40,7 @@ struct GraphConfig {
     std::function<std::vector<GraphNode>(UiContext&)> nodes;
     std::function<double(UiContext&)> key;                            // changes whenever the picture would
     std::function<int(UiContext&)> spectrumStyle;                     // optional: 0 = filled (default), 1 = bars
+    std::function<bool(UiContext&)> spectrumOn, curveOn;              // optional visibility switches (default: shown)
 };
 
 class EqGraph : public RackView {
@@ -114,7 +115,8 @@ public:
             plainText(c, CRect(r.left + 2, y - 9, p.left - 6, y + 9), b, 13.0, col::label, kRightText, false);
         }
         c->setClipRect(p);
-        if (cfg_.spectrum >= 0 && cfg_.spectrumStyle && cfg_.spectrumStyle(ctx_) == 1) {
+        const bool specOn = cfg_.spectrum >= 0 && (!cfg_.spectrumOn || cfg_.spectrumOn(ctx_));
+        if (specOn && cfg_.spectrumStyle && cfg_.spectrumStyle(ctx_) == 1) {
             const double w = std::max(1.0, p.getWidth() / dsp::Analyzer::kPoints - 1.0);
             c->setFillColor(CColor(0, 240, 255, 90));
             for (int i = 0; i < dsp::Analyzer::kPoints; ++i) {
@@ -122,7 +124,7 @@ public:
                 const double x = xOf(dsp::Analyzer::freqOf(i));
                 c->drawRect(CRect(x - w / 2, p.bottom - t * p.getHeight(), x + w / 2, p.bottom), kDrawFilled);
             }
-        } else if (cfg_.spectrum >= 0) {
+        } else if (specOn) {
             auto path = owned(c->createGraphicsPath());
             if (path) {
                 path->beginSubpath(CPoint(p.left, p.bottom));
@@ -139,7 +141,7 @@ public:
                 c->drawGraphicsPath(path, CDrawContext::kPathStroked);
             }
         }
-        if (cfg_.curve) curvePath(c, cfg_.curve, col::cyan, 2.2, true);
+        if (cfg_.curve && (!cfg_.curveOn || cfg_.curveOn(ctx_))) curvePath(c, cfg_.curve, col::cyan, 2.2, true);
         if (cfg_.live && cfg_.live(ctx_, 1000.0) > -500.0) curvePath(c, cfg_.live, col::amber, 1.8, false);
         c->resetClipRect();
         if (cfg_.nodes) {
