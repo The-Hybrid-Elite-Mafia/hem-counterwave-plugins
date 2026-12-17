@@ -270,6 +270,10 @@ hem_rack_plugin(ReelAura reelaura
 # the magnetic core is the rack's own Tape Saturator model
 target_include_directories(hem_rack_reelaura_core PUBLIC ${RACK_DIR}/plugins/tape)
 target_link_libraries(hem_rack_reelaura_core PUBLIC hem_rack_tape_core)
+hem_rack_plugin(PeakCitadel peakcitadel
+  CORE ${RACK_DIR}/plugins/peakcitadel/PeakCitadelParams.cpp ${RACK_DIR}/plugins/peakcitadel/PeakCitadelEngine.cpp
+  TEST ${RACK_DIR}/tests/test_peakcitadel.cpp)
+target_include_directories(hem_rack_peakcitadel_core PUBLIC ${RACK_DIR}/plugins/eqshared)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)

@@ -47,3 +47,4 @@
 7 HEM_SilkContour
 7 HEM_MotionField
 7 HEM_ReelAura
+7 HEM_PeakCitadel
