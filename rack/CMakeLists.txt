@@ -264,6 +264,12 @@ hem_rack_plugin(SilkContour silkcontour
 hem_rack_plugin(MotionField motionfield
   CORE ${RACK_DIR}/plugins/motionfield/MotionFieldParams.cpp ${RACK_DIR}/plugins/motionfield/MotionFieldEngine.cpp
   TEST ${RACK_DIR}/tests/test_motionfield.cpp)
+hem_rack_plugin(ReelAura reelaura
+  CORE ${RACK_DIR}/plugins/reelaura/ReelAuraParams.cpp ${RACK_DIR}/plugins/reelaura/ReelAuraEngine.cpp
+  TEST ${RACK_DIR}/tests/test_reelaura.cpp)
+# the magnetic core is the rack's own Tape Saturator model
+target_include_directories(hem_rack_reelaura_core PUBLIC ${RACK_DIR}/plugins/tape)
+target_link_libraries(hem_rack_reelaura_core PUBLIC hem_rack_tape_core)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
