@@ -40,3 +40,4 @@
 6 HEM_HitContour
 6 HEM_ImpactCrown
 6 HEM_ImpactGuide
+6 HEM_MasterCouncil

@@ -245,6 +245,9 @@ hem_rack_plugin(ImpactGuide impactguide
   CORE ${RACK_DIR}/plugins/impactguide/ImpactGuideParams.cpp ${RACK_DIR}/plugins/impactguide/ImpactGuideEngine.cpp
   TEST ${RACK_DIR}/tests/test_impactguide.cpp)
 target_include_directories(hem_rack_impactguide_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+hem_rack_plugin(MasterCouncil mastercouncil
+  CORE ${RACK_DIR}/plugins/mastercouncil/MasterCouncilParams.cpp ${RACK_DIR}/plugins/mastercouncil/MasterCouncilEngine.cpp
+  TEST ${RACK_DIR}/tests/test_mastercouncil.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
