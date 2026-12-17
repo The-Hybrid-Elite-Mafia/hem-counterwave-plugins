@@ -235,6 +235,9 @@ hem_rack_plugin(EmberStrip emberstrip
 hem_rack_plugin(GlowLevel glowlevel
   CORE ${RACK_DIR}/plugins/glowlevel/GlowLevelParams.cpp ${RACK_DIR}/plugins/glowlevel/GlowLevelEngine.cpp
   TEST ${RACK_DIR}/tests/test_glowlevel.cpp)
+hem_rack_plugin(HitContour hitcontour
+  CORE ${RACK_DIR}/plugins/hitcontour/HitContourParams.cpp ${RACK_DIR}/plugins/hitcontour/HitContourEngine.cpp
+  TEST ${RACK_DIR}/tests/test_hitcontour.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
