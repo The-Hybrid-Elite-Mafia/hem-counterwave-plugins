@@ -32,3 +32,4 @@
 5 HEM_EchoForge
 5 HEM_BusFoundry
 5 HEM_DrumKey
+5 HEM_BandMotion

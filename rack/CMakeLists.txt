@@ -218,6 +218,10 @@ hem_rack_plugin(DrumKey drumkey
   CORE ${RACK_DIR}/plugins/drumkey/DrumKeyParams.cpp ${RACK_DIR}/plugins/drumkey/DrumKeyEngine.cpp
   TEST ${RACK_DIR}/tests/test_drumkey.cpp)
 target_include_directories(hem_rack_drumkey_core PUBLIC ${RACK_DIR}/plugins/voiceshared ${RACK_DIR}/plugins/eqshared)
+hem_rack_plugin(BandMotion bandmotion
+  CORE ${RACK_DIR}/plugins/bandmotion/BandMotionParams.cpp ${RACK_DIR}/plugins/bandmotion/BandMotionEngine.cpp
+  TEST ${RACK_DIR}/tests/test_bandmotion.cpp)
+target_include_directories(hem_rack_bandmotion_core PUBLIC ${RACK_DIR}/plugins/eqshared)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)

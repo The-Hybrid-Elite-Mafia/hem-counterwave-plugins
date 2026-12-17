@@ -1078,6 +1078,11 @@ void Plate::drawBackgroundRect(CDrawContext* c, const CRect& upd) {
 }
 
 void Plate::tickAll() {
+    if (ctx)
+        for (const auto& p : paged_) {
+            const bool show = std::lround(ctx->plain(p.param)) == p.value;
+            if (p.v->isVisible() != show) p.v->setVisible(show);
+        }
     forEachChild([](CView* v) {
         if (auto* rv = dynamic_cast<RackView*>(v))
             if (rv->tick()) rv->invalid();
@@ -1090,11 +1095,16 @@ UiBuilder::UiBuilder(UiContext& c, CBitmap* frame, CBitmap* knob) : ctx(c), fram
 void UiBuilder::height(double h) {
     h_ = std::max(h, 800.0);
     plate_ = new Plate(h_, frame_, ctx.skinPart("rack_glass"));
+    plate_->ctx = &ctx;
 }
 
 void UiBuilder::add(CView* v) {
     if (!plate_) height(kFrameH);
     plate_->addView(v);
+    if (pageParam_ >= 0) {
+        plate_->addPaged(v, pageParam_, pageValue_);
+        v->setVisible(std::lround(ctx.plain(pageParam_)) == pageValue_);
+    }
 }
 
 void UiBuilder::paint(const CRect& r, std::function<void(CDrawContext*, const CRect&)> fn) { add(new Painter(r, std::move(fn))); }

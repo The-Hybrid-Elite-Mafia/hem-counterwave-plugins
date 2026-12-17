@@ -362,7 +362,12 @@ public:
     Plate(double height, VSTGUI::CBitmap* frame, VSTGUI::CBitmap* glass = nullptr);
     void drawBackgroundRect(VSTGUI::CDrawContext* c, const VSTGUI::CRect& upd) override;
     void tickAll();
+    // pages: a view shown only while list parameter `param` sits on `value` (e.g. the SELECTED BAND's knobs)
+    void addPaged(VSTGUI::CView* v, int param, int value) { paged_.push_back({v, param, value}); }
+    UiContext* ctx = nullptr;
 private:
+    struct Paged { VSTGUI::CView* v; int param, value; };
+    std::vector<Paged> paged_;
     VSTGUI::SharedPointer<VSTGUI::CBitmap> frame_, glass_;
 };
 
@@ -415,7 +420,11 @@ public:
     void toolBar(const VSTGUI::CRect& r);
     void helpPage();
     void add(VSTGUI::CView* v);
+    // everything added between beginPage and endPage shows only while list parameter `param` is on `value`
+    void beginPage(int param, int value) { pageParam_ = param; pageValue_ = value; }
+    void endPage() { pageParam_ = -1; }
 private:
+    int pageParam_ = -1, pageValue_ = 0;
     double h_ = kFrameH;
     Plate* plate_ = nullptr;
     VSTGUI::SharedPointer<VSTGUI::CBitmap> frame_, knob_;

@@ -26,6 +26,8 @@ struct GraphNode {
     int fParam = -1, gParam = -1, qParam = -1;
     std::string label;
     bool on = true;
+    int selParam = -1;      // optional: clicking the node also sets this list parameter to selValue (band select)
+    double selValue = 0.0;
 };
 
 struct GraphConfig {
@@ -37,6 +39,7 @@ struct GraphConfig {
     std::function<double(UiContext&, double)> live;                   // optional live curve (dynamics), dB at f
     std::function<std::vector<GraphNode>(UiContext&)> nodes;
     std::function<double(UiContext&)> key;                            // changes whenever the picture would
+    std::function<int(UiContext&)> spectrumStyle;                     // optional: 0 = filled (default), 1 = bars
 };
 
 class EqGraph : public RackView {
@@ -111,7 +114,15 @@ public:
             plainText(c, CRect(r.left + 2, y - 9, p.left - 6, y + 9), b, 13.0, col::label, kRightText, false);
         }
         c->setClipRect(p);
-        if (cfg_.spectrum >= 0) {
+        if (cfg_.spectrum >= 0 && cfg_.spectrumStyle && cfg_.spectrumStyle(ctx_) == 1) {
+            const double w = std::max(1.0, p.getWidth() / dsp::Analyzer::kPoints - 1.0);
+            c->setFillColor(CColor(0, 240, 255, 90));
+            for (int i = 0; i < dsp::Analyzer::kPoints; ++i) {
+                const double t = std::clamp((ctx_.tele(cfg_.spectrum + i) + 90.0) / 90.0, 0.0, 1.0);
+                const double x = xOf(dsp::Analyzer::freqOf(i));
+                c->drawRect(CRect(x - w / 2, p.bottom - t * p.getHeight(), x + w / 2, p.bottom), kDrawFilled);
+            }
+        } else if (cfg_.spectrum >= 0) {
             auto path = owned(c->createGraphicsPath());
             if (path) {
                 path->beginSubpath(CPoint(p.left, p.bottom));
@@ -168,6 +179,7 @@ public:
         if (k < 0) return;
         const auto n = cfg_.nodes(ctx_)[static_cast<std::size_t>(k)];
         e.consumed = true;
+        if (n.selParam >= 0 && std::lround(ctx_.plain(n.selParam)) != std::lround(n.selValue)) ctx_.setPlain(n.selParam, n.selValue);
         if (e.clickCount == 2) {
             if (n.gParam >= 0) ctx_.setPlain(n.gParam, 0.0);
             return;
