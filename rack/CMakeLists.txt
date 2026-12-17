@@ -238,6 +238,9 @@ hem_rack_plugin(GlowLevel glowlevel
 hem_rack_plugin(HitContour hitcontour
   CORE ${RACK_DIR}/plugins/hitcontour/HitContourParams.cpp ${RACK_DIR}/plugins/hitcontour/HitContourEngine.cpp
   TEST ${RACK_DIR}/tests/test_hitcontour.cpp)
+hem_rack_plugin(ImpactCrown impactcrown
+  CORE ${RACK_DIR}/plugins/impactcrown/ImpactCrownParams.cpp ${RACK_DIR}/plugins/impactcrown/ImpactCrownEngine.cpp
+  TEST ${RACK_DIR}/tests/test_impactcrown.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)

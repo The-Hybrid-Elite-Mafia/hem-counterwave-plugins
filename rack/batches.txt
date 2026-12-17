@@ -38,3 +38,4 @@
 6 HEM_EmberStrip
 6 HEM_GlowLevel
 6 HEM_HitContour
+6 HEM_ImpactCrown
