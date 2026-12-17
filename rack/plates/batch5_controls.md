@@ -48,3 +48,13 @@ GENERATE NOTES, TIME TOLERANCE, CENTS TOLERANCE, GLIDE (+SYNC), FORMANT COMP, GL
 Tabs MAPPING / MODULATION / MIXER. SOURCE INPUT fader + CORRECTION OFF / SOFT / STRONG / TO NOTES. HARMONY faders 1-8.
 OUTPUT fader. SNAPSHOT 01.. + ADD / DELETE, MAPPING EDIT, SCALE EDIT, keyboard C2-C5. MODULATION: LFO1-4, ENV1-2,
 LOUD, TRACK, SPREAD sources, DEPTH, ASSIGN TO. MASTER BYPASS.
+
+### ChamberPlate ranges (read from the plate at full size)
+Chamber: INPUT L/R faders -24..+12; TOP CUT 500-20k, BASS CUT 20-300, BELL FREQ 200-5k, BELL GAIN +-12; TAPE LEFT /
+RIGHT 20-500 ms; FEEDBACK / DRIVE / MODULATION 0-10; FB TOP CUT 1k-20k, FB BASS CUT 20-300, MID GAIN +-12; ROOM A/B/C;
+SPEAKER TYPE, FACING, MIC TYPE, MIC POSITION (steppers); TIME MULTIPLIER 0.5-4; TAPE / CHAMBER ON; CHAMBER / TAPE
+balance; WET / DRY; OUTPUT -12..+18; CLIP ladder. Plate: INPUT L/R faders + LINK, CHARACTER A-D, OUTPUT L/R faders +
+LINK, CLIP ladder, DAMPER 0-10, BASS CUT 0-3, DRIVE 0-10, ANALOG NOISE 0-10, TREBLE (centre = flat), PREDELAY 0-200 ms,
+WET / DRY, CROSSTALK 0-10. Bottom: SAVE, A/B, UNDO, REDO, SIZE, HELP, MASTER BYPASS.
+Choices: the chamber stage feeds the plate stage (series); the tape echo feeds the chamber (classic tape-into-chamber),
+CHAMBER / TAPE sets how much of each you hear; both WET / DRY default 0 (dry), DAMPER 5 (the plate's own decay).

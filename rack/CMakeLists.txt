@@ -222,6 +222,9 @@ hem_rack_plugin(BandMotion bandmotion
   CORE ${RACK_DIR}/plugins/bandmotion/BandMotionParams.cpp ${RACK_DIR}/plugins/bandmotion/BandMotionEngine.cpp
   TEST ${RACK_DIR}/tests/test_bandmotion.cpp)
 target_include_directories(hem_rack_bandmotion_core PUBLIC ${RACK_DIR}/plugins/eqshared)
+hem_rack_plugin(ChamberPlate chamberplate
+  CORE ${RACK_DIR}/plugins/chamberplate/ChamberPlateParams.cpp ${RACK_DIR}/plugins/chamberplate/ChamberPlateEngine.cpp
+  TEST ${RACK_DIR}/tests/test_chamberplate.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
