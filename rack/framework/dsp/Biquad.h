@@ -51,7 +51,7 @@ inline Proto notch(double Q) { return {1, 0, 1, 1, 1 / Q, 1}; }
 } // namespace proto
 
 inline Coefs bilinear(const Proto& p, double w0) {
-    const double K = 1.0 / std::tan(std::clamp(w0, 1e-6, std::numbers::pi * 0.4999) / 2.0); // s = K (1 - z^-1)/(1 + z^-1)
+    const double K = 1.0 / std::tan(std::clamp(w0, 1e-6, std::numbers::pi * 0.98) / 2.0); // s = K (1 - z^-1)/(1 + z^-1)
     const double K2 = K * K;
     const double a0 = p.d2 * K2 + p.d1 * K + p.d0;
     Coefs c;
@@ -96,7 +96,7 @@ inline Coefs matched(const Proto& p, double w0) {
 
 // first-order low / high pass (bilinear, pre-warped): 6 dB/oct slopes
 inline Coefs onePole(bool high, double w0) {
-    const double K = std::tan(std::clamp(w0, 1e-6, std::numbers::pi * 0.4999) / 2.0);
+    const double K = std::tan(std::clamp(w0, 1e-6, std::numbers::pi * 0.98) / 2.0);
     Coefs c;
     const double a0 = 1.0 + K;
     if (high) { c.b0 = 1.0 / a0; c.b1 = -1.0 / a0; }

@@ -49,3 +49,4 @@
 7 HEM_ReelAura
 7 HEM_PeakCitadel
 7 HEM_ToneCompass
+8 HEM_StemCouncil

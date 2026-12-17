@@ -112,7 +112,7 @@ TEST(tonecompass_steers_toward_the_target) {
     INFO("pink -> MIX target: correction 91 Hz %+.2f (want %+.2f), 1.2 kHz %+.2f (want %+.2f), 10 kHz %+.2f (want %+.2f); worst band error %.2f dB; "
          "output 10 kHz vs 300 Hz moved %+.2f dB",
          e->correction(0, 3), t[3] - mt, e->correction(0, 9), t[9] - mt, e->correction(0, 14), t[14] - mt, worst, tilt);
-    CHECK(worst < 2.5); // the analysis band-passes narrow a little near Nyquist, so the top bands read pink slightly low
+    CHECK(worst < 1.5);
     CHECK(tilt < -4.0);
     // AMOUNT scales it; CUT / BOOST and the zone limits cap it
     auto h = make({{kAmount, 50.0}, {kDynStatic, 100.0}, {kCut, -24.0}, {kBoost, 24.0}, {zp(3, 0), -24.0}, {kDetail, 100.0}});

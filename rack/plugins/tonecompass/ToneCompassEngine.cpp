@@ -28,7 +28,7 @@ void ToneCompassEngine::Det::reset() {
 void ToneCompassEngine::prepare(double fs, int, int) {
     fs_ = fs;
     for (int b = 0; b < kBands; ++b) {
-        const Coefs c = bilinear(proto::bandPass(kDetQ), 2.0 * kPi * bandFreq(b) / fs);
+        const Coefs c = matched(proto::bandPass(kDetQ), 2.0 * kPi * bandFreq(b) / fs); // analog-matched: keeps its bandwidth near Nyquist
         for (auto* d : {&det_[0], &det_[1], &side_}) d->bp[static_cast<std::size_t>(b)].c = c;
         // interaction: dB of bell k (Q kBellQ, +6 dB) at band b's centre, per dB
         for (int k = 0; k < kBands; ++k) {

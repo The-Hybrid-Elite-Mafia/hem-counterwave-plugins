@@ -79,6 +79,7 @@ int main(int argc, char** argv) {
     const auto& inf = pluginInfo();
     for (const auto& p : inf.params) ctx.v.push_back(p.defNorm());
     if (preset >= 0) ctx.applyPreset(preset);
+    std::unique_ptr<Engine> keep; // stays alive while the plate is drawn (StemCouncil's strip row reads live instances)
     if (argc > 5) {
         double fs = 48000;
         auto audio = readWavSimple(argv[5], fs);
@@ -98,6 +99,7 @@ int main(int argc, char** argv) {
                 }
         }
         ctx.tel.set(Telemetry::kLatencySlot, static_cast<float>(e->latencySamples()));
+        keep = std::move(e);
     }
     auto frame = makeOwned<CBitmap>("rack_frame.png");
     auto knob = makeOwned<CBitmap>("rack_knob.png");
