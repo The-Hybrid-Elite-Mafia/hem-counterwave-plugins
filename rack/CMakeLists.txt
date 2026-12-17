@@ -232,6 +232,9 @@ target_include_directories(hem_rack_choirforge_core PUBLIC ${RACK_DIR}/plugins/v
 hem_rack_plugin(EmberStrip emberstrip
   CORE ${RACK_DIR}/plugins/emberstrip/EmberStripParams.cpp ${RACK_DIR}/plugins/emberstrip/EmberStripEngine.cpp
   TEST ${RACK_DIR}/tests/test_emberstrip.cpp)
+hem_rack_plugin(GlowLevel glowlevel
+  CORE ${RACK_DIR}/plugins/glowlevel/GlowLevelParams.cpp ${RACK_DIR}/plugins/glowlevel/GlowLevelEngine.cpp
+  TEST ${RACK_DIR}/tests/test_glowlevel.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
