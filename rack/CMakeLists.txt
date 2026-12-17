@@ -229,6 +229,9 @@ hem_rack_plugin(ChoirForge choirforge
   CORE ${RACK_DIR}/plugins/choirforge/ChoirForgeParams.cpp ${RACK_DIR}/plugins/choirforge/ChoirForgeEngine.cpp
   TEST ${RACK_DIR}/tests/test_choirforge.cpp)
 target_include_directories(hem_rack_choirforge_core PUBLIC ${RACK_DIR}/plugins/voiceshared)
+hem_rack_plugin(EmberStrip emberstrip
+  CORE ${RACK_DIR}/plugins/emberstrip/EmberStripParams.cpp ${RACK_DIR}/plugins/emberstrip/EmberStripEngine.cpp
+  TEST ${RACK_DIR}/tests/test_emberstrip.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
