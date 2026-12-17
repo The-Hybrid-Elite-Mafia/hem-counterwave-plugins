@@ -252,6 +252,9 @@ hem_rack_plugin(MonitorSphere monitorsphere
   CORE ${RACK_DIR}/plugins/monitorsphere/MonitorSphereParams.cpp ${RACK_DIR}/plugins/monitorsphere/MonitorSphereEngine.cpp
   TEST ${RACK_DIR}/tests/test_monitorsphere.cpp)
 target_include_directories(hem_rack_monitorsphere_core PUBLIC ${RACK_DIR}/plugins/fxshared)
+hem_rack_plugin(StrikeClamp strikeclamp
+  CORE ${RACK_DIR}/plugins/strikeclamp/StrikeClampParams.cpp ${RACK_DIR}/plugins/strikeclamp/StrikeClampEngine.cpp
+  TEST ${RACK_DIR}/tests/test_strikeclamp.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)
