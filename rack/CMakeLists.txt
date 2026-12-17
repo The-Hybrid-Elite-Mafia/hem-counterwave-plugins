@@ -258,6 +258,9 @@ hem_rack_plugin(StrikeClamp strikeclamp
 hem_rack_plugin(VoicePress voicepress
   CORE ${RACK_DIR}/plugins/voicepress/VoicePressParams.cpp ${RACK_DIR}/plugins/voicepress/VoicePressEngine.cpp
   TEST ${RACK_DIR}/tests/test_voicepress.cpp)
+hem_rack_plugin(SilkContour silkcontour
+  CORE ${RACK_DIR}/plugins/silkcontour/SilkContourParams.cpp ${RACK_DIR}/plugins/silkcontour/SilkContourEngine.cpp
+  TEST ${RACK_DIR}/tests/test_silkcontour.cpp)
 hem_rack_plugin(AirEmber airember
   CORE ${RACK_DIR}/plugins/airember/AirEmberParams.cpp ${RACK_DIR}/plugins/airember/AirEmberEngine.cpp
   TEST ${RACK_DIR}/tests/test_airember.cpp)

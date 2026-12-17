@@ -44,3 +44,4 @@
 6 HEM_MonitorSphere
 7 HEM_StrikeClamp
 7 HEM_VoicePress
+7 HEM_SilkContour
