@@ -9,11 +9,16 @@ LevelPilot.
 Stereo Delay, Reverb.
 **Batch 3 (0.4.0):** EQ 6-Band, Dynamic EQ 6-Band, Dynamic EQ 8, Tube Preamp, Vocal Doubler, ThroatShift,
 Lead Suite.
-**Batch 4 (new in 0.5.0):** Stereo Phase Lab, S.I.P.A, V.P.R.A, VoiceCircuit Channel, VoiceCircuit Resynth,
-AirEmber, BandCouncil. More plates follow in later batches, and each gets its chapter here.
+**Batch 4 (0.5.0):** Stereo Phase Lab, S.I.P.A, V.P.R.A, VoiceCircuit Channel, VoiceCircuit Resynth,
+AirEmber, BandCouncil.
+**Batch 5:** BassBeacon, EchoForge, BusFoundry, DrumKey, BandMotion, ChamberPlate, ChoirForge.
+**Batch 6:** EmberStrip, GlowLevel, HitContour, ImpactCrown, ImpactGuide, MasterCouncil, MonitorSphere.
+**Batch 7:** StrikeClamp, VoicePress, SilkContour, MotionField, ReelAura, PeakCitadel, ToneCompass.
+**Batch 8:** StemCouncil, StackLock.
 
-**New in version 0.5.0:** the seven batch-4 plugins (chapters 22-28). Each batch comes in its own zip
-(`HEM_Elite_Rack_Batch1_win.zip` up to `..._Batch4_win.zip`) so the downloads stay small; install all of them.
+**New in version 0.6.0: every plate is done.** Batches 5 to 8 add 23 plugins (chapters 29-51), 51 in all. Each
+batch comes in its own zip (`HEM_Elite_Rack_Batch1_win.zip` up to `..._Batch8_win.zip`) so the downloads stay
+small; install all eight.
 
 **Since version 0.2.0:** every plate uses photoreal 3D controls (knobs, faders, buttons, lights and VU meters
 rendered in Blender), a double-resolution frame that stays sharp on 4K and 200 % screens, and smoky glass with the
@@ -50,7 +55,8 @@ PC and send it. Say yes when Windows asks "allow changes". Then do the "find the
 
 ### Side-chain plugins
 MixBond, Transient Shaper, LevelPilot, the Sub-Bass & 808 Architect, the Compressor, the VCA Compressor, the
-Optical Compressor, Dynamic EQ 8, ThroatShift, VoiceCircuit Resynth and BandCouncil have a second input called **side-chain**:
+Optical Compressor, Dynamic EQ 8, ThroatShift, VoiceCircuit Resynth, BandCouncil, BandMotion, BusFoundry,
+ToneCompass and StemCouncil have a second input called **side-chain**:
 another track (usually the kick or the beat) can control them.
 - **FL Studio:** on the track you want to feed in, right-click the send knob to the target mixer track and choose
   **Sidechain to this track only**. Then, in the plugin's wrapper menu, under **Processing**, set the input port of
@@ -60,6 +66,12 @@ another track (usually the kick or the beat) can control them.
 - **Ableton / Cubase / Studio One:** pick the source track in the plugin's side-chain menu at the top of the
   plugin window.
 - **Audacity** has no side-chain. Those plugins work there anyway; only the "EXT" / "MUSIC DETECT" features need it.
+
+### Plugins that work together (StemCouncil, StackLock)
+Put one StemCouncil on every stem, or one StackLock on every vocal track: the copies find each other by themselves
+(nothing to connect). This works in every DAW that runs its plugins in one program, which is the normal setting. If
+your DAW runs plugins "sandboxed" or "bridged" one by one (Bitwig, or Reaper's "run as separate process" option),
+each copy only sees itself: switch that option off for these two.
 
 ---
 
@@ -616,6 +628,477 @@ Every THRESHOLD starts at 0 dB, so nothing happens until you lower one.
 | **MASTER BYPASS** | The untouched sound. |
 | Screen | The input spectrum; amber = the set curve, cyan = what it is doing right now. Drag the numbered dots. |
 
+### 29. BassBeacon (bass you can hear on phones)
+**For:** making bass and 808s come through on phones, laptops and small speakers. It adds the bass's own harmonics
+(higher copies your ear fills in), so the low end is "heard" even where the speaker can't play it.
+**Quick start:** **Bass Enhancement**, **808 On Phones**, **Fodera Growl**, **Kick Knock**, **Small Speaker Sub**.
+INTENSITY starts at OFF, so a fresh BassBeacon adds nothing.
+
+| Control | What it does |
+|---|---|
+| **FREQUENCY** 32-256 Hz | The bass under this is reinforced. 80 Hz suits most 808s; 100-120 Hz for bass guitar. |
+| **INTENSITY** OFF to +24 dB | How loud the added harmonics are. 0 dB = as loud as the bass itself; -6 to +4 is the usual range. |
+| **DRY BASS** IN / OUT | IN = keep the real bass and add the harmonics. OUT = take the deep bass away so only the harmonics carry it (clears room in a busy mix, or shows how it sounds on a phone). |
+| **OUTPUT GAIN** | Level out. Bring it down a little when INTENSITY is up. |
+| Meters | DRY BASS = the bass band, ADDED HARMONICS = what is added, OUTPUT with a peak hold. The red lamp lights over 0 dBFS; **CLIP RESET** clears it. |
+| **MASTER BYPASS** | The untouched sound. No delay is added. |
+
+### 30. EchoForge (stereo echo)
+**For:** echoes with tape, analog or digital character: slap-backs, ping-pong banjo, dotted-eighth fiddle, dub
+throws. **Starts DRY:** turn **WET / DRY** up to hear the echoes.
+**Quick start:** **Vocal Forge**, **Slap Back**, **Banjo Ping Pong**, **Fiddle Dotted Eighth**, **Tape Echo**,
+**Lofi Dub**, **Wide Stereo Eighths**.
+
+| Control | What it does |
+|---|---|
+| **LEFT / RIGHT DELAY** note + ms | Pick a note value (synced to the tempo), or turn the ms knob for a free time (this switches SYNC MODE to MS). |
+| **SYNC MODE** HOST / BPM / MS | HOST = your song's tempo. BPM = the BPM box (+ / -, or click **TAP** in time). MS = free time. |
+| **DUAL LINK** | Turning one side moves the other too. |
+| **PING PONG** + **DIRECTION** | Echoes bounce between the speakers; DIRECTION says which side starts. |
+| **POLARITY L / R** | Flips one side's echoes: a wider, hollow sound. |
+| **FEEDBACK** 0-200 % | How many repeats. Over 100 % they build up on purpose (self-oscillation), held by a soft limiter. |
+| **MODULATION DEPTH / RATE** | Wobble on the echoes: slow = chorus / tape wow, very fast = metallic FM. |
+| **HIGH PASS / LOW PASS**, **LINK**, **OFF** | Filters on the echoes, so each repeat gets thinner or darker. LINK keeps their spacing; OFF bypasses them. |
+| **CHARACTER** OFF / 1-4 | 1 tape, 2 analog (dark, warm), 3 12-bit digital, 4 dirty. |
+| **LOFI** | Old-sampler crunch on the echoes. |
+| **WET / DRY**, **OUTPUT** | How much echo, and the level out. Meters show the output with a peak hold; **RESET** clears it. |
+| **MIDI LEARN** | Click LEARN, move a control on the plate, then move a knob on your MIDI controller (up to 8). In FL Studio send the controller to this plugin's MIDI input; in Reaper arm the track for MIDI. |
+| **MASTER BYPASS** | The untouched sound. No delay is added to the dry signal. |
+
+### 31. BusFoundry (bus compressor)
+**For:** glue on drum, music and mix buses. **Starts neutral:** THRESHOLD at 0 dB touches nothing.
+**Quick start:** **Mix Glue**, **Drum Bus Smash**, **808 & Kick Bus**, **Vocal Bus Control**,
+**Banjo & Fiddle Bus**, **Master Gentle**, **Kick Ducks The Bus**.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** -40 to +10 dB | Lower it until the VUs (set to GR) dip 1-3 dB on a mix bus, 4-8 dB on drums. |
+| **RATIO** 1.5 / 2 / 3 / 4 / 6 / 10 / INF | How hard it squeezes. |
+| **ATTACK** 0.03-30 ms | Slower lets the hits through (more punch). |
+| **RELEASE** 0.05-2 s or **VAR** + knob | How fast it lets go. VAR = set it yourself with the knob (50 ms - 3 s). |
+| **KNEE** HARD / MEDIUM / SOFT | HARD = firm, SOFT = gentle. |
+| **DETECTOR WEIGHT** NORMAL / MEDIUM / STRONG | NORMAL follows loudness, STRONG grabs every hit. |
+| **TOPOLOGY** FEEDBACK / FEEDFORWARD | FEEDBACK = smooth vintage glue, FEEDFORWARD = tight and precise. |
+| **STEREO LINK** IND / 50-100 | 100 = both sides move together (the image stays put), IND = each side on its own. |
+| **LINK FILTER** OFF / HP / LP / BP | HP stops the kick or 808 pumping everything; LP / BP make the body or the mids drive it. |
+| **AUTO MAKEUP** AUTO / MANUAL, **OUTPUT MAKEUP** | AUTO puts back the lost level; OUTPUT MAKEUP trims on top. |
+| **ANALOG** | Warm saturation. |
+| **COMP IN** OUT / IN | OUT = hear it without compression. |
+| **EXT SIDECHAIN** | Another track (the kick) drives it (feed-forward only). See Part 1, side-chain. |
+| **VU** IN / GR / OUT, **CLIP** + **RESET** | What the VUs show; the lamp lights over 0 dBFS. |
+| **MASTER BYPASS** | The untouched sound. No delay. |
+
+### 32. DrumKey (drum tuner)
+**For:** retuning the tone of drums (kick, snare body, toms, 808s) while the attack stays as it was.
+**Starts neutral:** FORMANT SHIFT 0 = no change.
+**Quick start:** **Studio Clean**, **Kick Down A Tone**, **808 Up A Fifth**, **Snare Body Up**, **Tom Tuner**,
+**Rim & Perc Up An Octave**, **Low Latency Live**.
+
+| Control | What it does |
+|---|---|
+| **FOCUS LOW / HIGH** (the two amber handles) | The band that holds the drum's tone. Press **MONITOR** (LISTEN) and drag them until you hear just the "boom". FOCUS shows the pitch it finds there, with the note name. |
+| **FORMANT SHIFT** -1200 to +1200 cents | +100 = up a semitone, +1200 = up an octave, -200 = down a whole tone. |
+| **THRESHOLD** | Lower it until DETECTION lights on every hit. |
+| **SPEED** 15-50 ms | How fast the retune fades in and out on each hit. |
+| **PROCESSED TRIM** ±6 dB, **FULL OUTPUT** | The retuned band's level, and the whole output. |
+| **MODE** QUALITY / LOW LATENCY | QUALITY = cleanest (21 ms delay), LOW LATENCY = 5 ms for playing live. Your DAW lines the delay up. |
+| Meters, **PEAK** lamps, **CLIP RESET** | Input and output; the lamps light over 0 dBFS. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 33. BandMotion (six-band dynamic EQ with filters)
+**For:** six EQ bands that only cut (or boost) while a problem is actually there: mud on a vocal, a harsh banjo
+pick, a fiddle squeal, a boomy 808 note. Plus high-pass and low-pass filters.
+**Starts neutral:** every GAIN and RANGE at 0, so nothing moves.
+**Quick start:** **Studio Clean**, **Vocal De-Mud & De-Harsh**, **808 Under Control**, **Banjo Pick Tamer**,
+**Fiddle Squeal Fix**, **Hi-Hat Smoother**, **Mix Bus Wide Air**, **Mono Lows**, **Kick Ducks Bass**.
+
+| Control | What it does |
+|---|---|
+| **BAND SELECT** HP / 1-6 / LP (or click a node) | Which band the knobs below work on. |
+| Node on the screen | Drag left / right = FREQUENCY, up / down = GAIN (a fixed boost or cut). Mouse wheel = Q (narrow or wide). |
+| **RANGE** | How far the band may dip (or rise) when the problem shows up, e.g. -6 dB. |
+| **THRESHOLD** | Lower it until **MOVING NOW** shows the band working on the loud bits. |
+| **ATTACK / RELEASE**, **RELEASE MODE** AUTO / MANUAL | How fast it dips and comes back. AUTO lets short peaks go faster. |
+| **CHANNEL MODE** STEREO / MID / SIDE | Both sides, only the centre (vocal, kick, bass) or only the width. |
+| **SIDECHAIN** INTERNAL / EXTERNAL | Listen to this track, or to the side-chain input (e.g. the kick ducks band 1 of the bass). |
+| **DETECTOR** BAND ONLY / FULL RANGE, **SC SOLO** | Listen around the band's frequency or to everything; SC SOLO = hear what it listens to. |
+| **HP / LP**: enable, FREQUENCY, SLOPE 6-24 dB/oct, channel, **SOLO** | The filters. SOLO = hear what the filter removes. |
+| **LINK ALL BANDS** | Moves every band together. |
+| **ANALYZER**: source PRE / POST / SC / OFF, channel, PEAK / RMS, averaging, tilt, fill | Only changes what the screen shows. |
+| **MIX**, **OUTPUT** | Blend with the untouched sound; level out. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 34. ChamberPlate (tape echo, echo chamber and plate)
+**For:** two classic studio ambiences in a row: a tape echo feeding an echo chamber, then a plate reverb.
+**Starts dry:** both WET / DRY knobs at 0. Turn up the one you want.
+**Quick start:** **Ambient Space**, **Studio Echo Chamber**, **Tape Into Chamber (STEED)**, **Vocal Plate**,
+**Dark Long Plate**, **Banjo Slap Room**, **Fiddle Hall**, **Vintage Lo-Fi Chamber**, **808 Safe Space**.
+
+| Control | What it does |
+|---|---|
+| **CHAMBER INPUT L / R** | Level going into the chamber. |
+| **INPUT FILTER**: TOP CUT, BASS CUT, BELL FREQ + GAIN | Shapes what is sent. Cut the bass so 808s stay out of the room. |
+| **TAPE DELAY LEFT / RIGHT**, **LINK**, **SYNC** | Echo times. LINK = same on both sides, SYNC = lock to the song tempo. |
+| **FEEDBACK**, **DRIVE**, **MODULATION** (0-10) | More repeats, tape grit, tape wow. |
+| **FEEDBACK FILTER**: TOP CUT, BASS CUT, MID GAIN | Darkens or thins each repeat. |
+| **ROOM** A small / B medium / C large, **TIME MULTIPLIER** | The room size, and how much longer or shorter it rings. |
+| **SPEAKER TYPE**, **FACING**, **MIC TYPE**, **MIC POSITION** | How the room is played into and recorded: different tones and distances. |
+| **TAPE ON**, **CHAMBER ON**, **CHAMBER / TAPE** | Switch each part; set the mix of the two. |
+| **CHAMBER WET / DRY**, **CHAMBER OUTPUT** | How much chamber you hear, and its level. |
+| **PLATE INPUT L / R** (+ LINK) | Level into the plate. |
+| **CHARACTER** A-D | Four plate sounds. |
+| **DAMPER** 0-10 | Shortens the plate (0 = longest). |
+| **PREDELAY** 0-200 ms | A short wait before the plate starts (keeps vocals clear). |
+| **BASS CUT**, **TREBLE**, **DRIVE** | Shape and warm the plate. |
+| **ANALOG NOISE** | Vintage hiss and hum. Off at 0. |
+| **CROSSTALK** | Blends the plate's two sides. |
+| **PLATE WET / DRY**, **PLATE OUTPUT L / R** (+ LINK) | How much plate you hear, and the level out. |
+| **CLIP** lamps + **RESET** | Light over 0 dBFS. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 35. ChoirForge (eight-voice harmonizer)
+**For:** turning one sung line into up to eight harmony voices, from a simple third to a full choir.
+**Starts with only your voice:** the eight HARMONY faders at the bottom are down. Raise a fader to hear that voice.
+
+| Control | What it does |
+|---|---|
+| **KEY**, **CHORD** AUTO / MAJOR / MINOR / SUS4 / 7TH / MAJ7 / MIN7 / POWER, **SCALE LOCK** (GLOBAL page) | Set them to the song. **GENERATE NOTES** makes a ready chord from them. |
+| Voice select 1-8 (or **<** **>**) | Which voice the voice controls work on. |
+| **PITCH** per voice (or drag its dot on the screen) | Up = higher; sideways on the screen = pan. |
+| **MAPPING MODE** SEMITONES / SCALE STEPS / MIDI NOTES (MAPPING page) | How PITCH counts: half-steps, steps in the key (2 = a third), or the notes you play on a MIDI keyboard. |
+| **FIXED NOTE** | Makes a voice sing one exact note. |
+| **FORMANT** per voice, **GLOBAL FORMANT** | The voice's size: deeper or smaller throat. |
+| **FORMANT COMP** | Keeps voices natural when they are pitched far away. |
+| **DELAY**, **FEEDBACK**, **FILTER** per voice | Echoes on a voice; darker or thinner. |
+| **TIME TOLERANCE**, **CENTS TOLERANCE** | How long / how far you must move before a harmony changes note (stops wobbly harmonies). |
+| **GLIDE** (+ **GLIDE SYNC**) | Slides between notes (in ms, or in note values with SYNC). |
+| **GLOBAL PITCH**, **SPREAD** | Moves every voice together; spreads them wider in the stereo field. |
+| **CORRECTION** OFF / SOFT / STRONG / TO NOTES | Tunes your own lead: gently, hard, or to the keys you hold. |
+| **SOURCE INPUT**, **OUTPUT** | Your lead's level in the mix, and the level out. |
+| **MODULATION** page: source LFO 1-4 / ENV 1-2 / LOUD / TRACK / SPREAD, DEPTH, ASSIGN TO, LFO RATE + SHAPE, ENV ATTACK + RELEASE | Make voices move by themselves (vibrato, swells, follow your loudness). |
+| **SNAPSHOT** 01-08 + **ADD** | ADD stores the current voicing. Pick a snapshot (or automate it) to switch chords during the song. |
+| HARMONY faders, mute / solo (MIXER page) | Each voice's level. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 36. EmberStrip (warm channel strip)
+**For:** a quick channel: warm saturation, tone, an expander / gate and a one-knob compressor.
+**Starts neutral:** everything at 0, the sound passes unchanged.
+**Quick start:** **Vocal Warmth**, **Banjo Bite**, **808 Glow**, **Fiddle Smooth**, **Drum Room Gate**,
+**Hi-Hat Tame**, **Hot Tape Strip**.
+
+| Control | What it does |
+|---|---|
+| **SENSITIVITY**, **DRIVE** | How hard the sound hits the saturation, and how much glow / grit (the level stays the same). |
+| **HP** 60 / 110 Hz | Removes rumble. |
+| **POLARITY** | Flips the wave (fixes a mic that fights another). |
+| **TONE**: BASS and HIGH (shelf or bell), MID GAIN + MID FREQ | The EQ. |
+| **EXPAND** (+ **GATE** mode) | Turns down what is quiet (room, bleed). GATE closes fully between hits. |
+| **COMPRESS** (+ **AGGRESSIVE**) | Evens the level out; AGGRESSIVE = harder and faster. The activity bars show how much each works. |
+| **SIGNAL PATH** | Tone before or after the dynamics. |
+| **VU** + **CALIBRATION**, **CLIP** + **RESET** | 0 VU = the CALIBRATION level; the lamp lights over 0 dBFS. |
+| **OUTPUT** fader | The final level. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 37. GlowLevel (optical leveler)
+**For:** smooth, musical levelling with two big knobs, like the classic studio levelers. Lovely on vocals and bass.
+**Starts neutral:** GAIN 0 and COMPRESSION 0.
+**Quick start:** **Vocal Smooth**, **Bass Leveler**, **Banjo Even**, **Fiddle Glue**, **Hard Limit**, **Auto Ride**.
+
+| Control | What it does |
+|---|---|
+| **COMPRESSION** (peak reduction) | Turn up until the VU on GAIN REDUCTION moves 3-6 dB on loud parts. |
+| **GAIN** 0 to +30 dB, **AUTO MAKEUP** | Brings the level back after the reduction; AUTO does it for you, slowly. |
+| **MODE** COMPRESS / LIMITER | Gentle 3:1, or a firm 20:1 that stops peaks. |
+| **HI FREQ EMPHASIS** | FLAT (full right) = normal. Turn left and bright, harsh parts get pulled down more. |
+| **MIX**, **POST-MIX TRIM** | Blend with the untouched sound (parallel), then the final level. |
+| **ANALOG NOISE** (50 / 60 Hz) | Faint hum and hiss for a vintage feel. OFF = clean. |
+| **VU** INPUT / GAIN REDUCTION / OUTPUT, **CLIP** + **RESET** | 0 VU = -18 dBFS. The lamp lights over 0 dBFS. |
+| **MASTER BYPASS** | The untouched sound. |
+
+### 38. HitContour (transient designer)
+**For:** making the start of each hit punchier or softer, and the tail longer or shorter. Drums, 808s, banjo picks.
+**Starts neutral:** both AMOUNTs at 0.
+**Quick start:** **808 Punch**, **Hi-Hat Snap**, **Banjo Pick**, **Tighten Room**, **Soften Hits**,
+**Fat Sustain**, **Parallel Smack**.
+
+| Control | What it does |
+|---|---|
+| **ATTACK AMOUNT** | + = more punch / snap, - = softer hits. |
+| **SUSTAIN AMOUNT** | + = longer tails / more room, - = tighter. |
+| **SENSITIVITY** | How quiet a hit can be and still get shaped (dashed lines on the screen). |
+| **SHAPE**: attack NEEDLE / NAIL / BLUNT; sustain LINEAR / NONLINEAR / SOFT | The kind of change: thin spike to wide push; whole tail or only the deep tail. |
+| **DURATION** attack 0.5-500 ms, sustain 30-1000 ms | How long each region lasts. |
+| **MIX**, **OUTPUT** | Blend with the untouched sound; level out. |
+| **GUARD** CLIP / LIMIT / OFF | Keeps the output safe: soft clip at 0 dBFS, or a clean limiter at -0.3 dBFS. |
+| **OVER**, **REDUCTION**, **RESET** | Times the level went over 0 dBFS, and the guard's biggest grab. |
+| Screen | Grey = input, cyan = output, amber = the gain change, over the last 1.6 seconds. |
+
+### 39. ImpactCrown (bigger and louder)
+**For:** making a mix or instrument bigger and louder: tuned low end, excitement, punch, then a safe final stage.
+**Starts neutral:** every amount at 0 (the -1 dBFS OUTPUT PEAK ceiling only catches overs).
+**Quick start:** **Crown Master**, **808 Weight**, **Banjo Sparkle**, **Vocal Forward**, **Wide Hook**,
+**Loud + Clipped**, **Trap Knock**.
+
+| Control | What it does |
+|---|---|
+| **LOW** + **NOTE** D1-D#2 | A low boost tuned to the song's key note. |
+| **BODY**, **HIGH**, **FOCUS** | Warmth, air, mids forward. |
+| **ENHANCE** | Fresh high harmonics (sparkle) on loud parts. |
+| **DYNAMIC PUNCH** | More smack on each hit. |
+| **SENSITIVITY** (+ DETECTOR light) | The level where ENHANCE and PUNCH wake up; HIGH = reacts to quiet parts too. |
+| **STEREO IMAGE** | Wider sides; mono stays mono. |
+| **ENABLE** buttons | Switch each band in / out to compare. |
+| **DRIVE GAIN**, final stage LIMIT / CLIP, **OUTPUT PEAK** | Push into the final stage: LIMIT = clean, CLIP = harder and louder. OUTPUT PEAK = the ceiling. |
+| **OUTPUT ATTENUATION** | Turns the result down to match levels when comparing. |
+| **PEAK** + **RESET** | The loudest output so far. |
+
+### 40. ImpactGuide (resonance tamer)
+**For:** finding harsh, ringing frequencies moment by moment and turning only those down. Harsh vocals, ringing
+banjo, fiddle squeal, boomy low mids.
+**Starts with THRESHOLD at NONE** = no processing.
+**Quick start:** **Tame Harsh Vocal**, **Banjo Ring Control**, **Fiddle Squeal**, **Smooth Master**,
+**Boomy Low Mids**, **De-Harsh Highs**, **Live Low Latency**.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** NONE to -36 dB | Turn left: how deep it may cut. |
+| GAIN REDUCTION screen | What is being cut right now, at every frequency. |
+| **FOCUS BAND** (drag the F dot) | Up (+) = listen harder there (cut more), down (-) = leave that area alone. |
+| **SHAPE** BELL / LO SHELF / HI SHELF | The focus around the frequency, everything below it, or everything above it. |
+| **TILT** DARK / BRIGHT | DARK cuts highs more easily, BRIGHT keeps the highs. |
+| **SPEED** SLOW / FAST, **KNEE** HARD / SOFT | Smooth or quick; exact or gentle. |
+| **WET / DRY** | Blend with the original. |
+| **AUTO GAIN**, **LEVEL MATCH**, **OUTPUT GAIN** | Put back the lost level; LEVEL MATCH sets OUTPUT GAIN once so before and after are equally loud. |
+| **MODE** QUALITY / LOW LATENCY | 43 ms (finest) or 11 ms (for live playing). Your DAW lines the delay up. |
+
+### 41. MasterCouncil (five-module mastering chain)
+**For:** a full mastering chain: INPUT > TONE > DYNAMICS > FILTER > OUTPUT. **Starts neutral.**
+**Quick start:** **Studio Clean**, **Country Trap Master**, **Glue Bus (B)**, **Peak Catcher**, **Mono Bass Width**,
+**Vintage Tape Feel**, **Mid Focus (M/S)**.
+
+| Control | What it does |
+|---|---|
+| Module **POWER** | Puts the module in or out of the chain. |
+| Module **ENABLE** | Off = standby: it keeps running so you can compare without a jump. |
+| Module **EXPAND** | The METER BRIDGE shows that module's own in / out. |
+| **STEREO / DUAL / M/S** + **LINK** | Work on L+R together, on L and R separately, or on mid and side. With LINK off only L (or M) is processed. |
+| **INPUT**: gain, TAPE EQ (NAB / IEC), polarity, swap, balance, 90-degree PHASE | Level and repair before anything else. TAPE EQ fixes a tape playback mismatch. |
+| **TONE**: four bands with shape, ON, SOLO | EQ; SOLO = hear just that band. |
+| **DYNAMICS**: A clean / B smooth optical / LIMIT, AMOUNT, SIDECHAIN filter + LISTEN | Compression or peak catching; the filter stops the lows driving it. |
+| **FILTER**: HIGH PASS, PRESENCE, LOW PASS (+ quick buttons) | Rumble, presence, top. |
+| **OUTPUT**: WIDTH, MONITOR, L / R faders + link | MONITOR checks L, R, mid, mono or side. **Set it back to STEREO before bouncing.** |
+| **METER BRIDGE**: PPM, VU, CORRELATION | Peaks, average, and phase (+1 mono, -1 out of phase). |
+
+### 42. MonitorSphere (speakers on headphones)
+**For:** hearing your mix on headphones as if it played through speakers in a room. **Monitoring only: bypass it
+before you export.**
+**Quick start:** **Studio Stereo Pair**, **Near-field Wide**, **7.1 Upmix Check**, **5.1 Upmix Check**,
+**Mono Center Check**, **Closed-back Corrected**, **In-Ear Corrected**.
+
+| Control | What it does |
+|---|---|
+| **MONITOR SYSTEM** 2.0 / 5.1 / 7.1 | How many speakers around you. |
+| **INPUT FORMAT** STEREO / MONO / SURROUND / AMBIX | Normal mixes = STEREO. SURROUND spreads a stereo mix over the whole layout. AMBIX = a first-order pair (W left, Y right). |
+| Per speaker: level, **S**, **M** | Solo or mute single speakers. The room picture shows where each one is. |
+| **ROTATION** | Turns you in the room. |
+| **HEAD TRACKING** (MIDI CC 16-18 or 1-3, or host automation), **CENTER CALIBRATE**, **RATE**, **LOCK** | Follow a head tracker. CALIBRATE = "I'm looking straight ahead now"; RATE smooths it; LOCK stops one axis. |
+| **HEAD SIZE**, **EAR-TO-EAR** | Your own head (tape measure round the forehead, and ear to ear round the back). |
+| **AMBIENCE**, **SPREAD** | A small room around the speakers; how far apart they stand. |
+| **HEADPHONE PROFILE** + **CORRECTION** | Generic EQ for your headphone type. |
+| **SCENES A / B / C** | Remember three layouts. |
+
+### 43. StrikeClamp (FET compressor)
+**For:** fast, punchy compression for vocals, drums, 808s and plucked strings.
+**Starts neutral:** INPUT 0 / OUTPUT 0, nothing under 0 dBFS is touched.
+**Quick start:** **Vocal Punch**, **Vocal Grab**, **Drum Smash**, **808 Clamp**, **Banjo Snap**, **Peak Catch**,
+**Auto Even**.
+
+| Control | What it does |
+|---|---|
+| **INPUT** | Drives the sound into the compressor. More INPUT = more squeeze; watch GR on the VU. |
+| **OUTPUT** ±24 dB, **AUTO MAKEUP** | Sets the level back after the squeeze, or AUTO does it for you. |
+| **ATTACK / RELEASE** 1-7 | 1 = slow, 7 = fast (attack 800 to 20 microseconds, release 1.1 s to 50 ms). |
+| **RATIO** 4 / 8 / 12 / 20 / **MAX** | How hard it clamps. MAX = "all buttons in": wild over-compression with grit. |
+| **MODEL** MODE A / MODE B | A = gritty colour that grows as it compresses, B = cleaner and smoother. |
+| **COMPRESSION OFF** | Takes the gain cell out (colour only). |
+| **MIX**, **TRIM** | Blend in the dry sound (parallel); final level. |
+| **ANALOG NOISE** (50 / 60 Hz) | Faint hum and hiss. |
+| **CLIP** + **RESET** | Output went over 0 dBFS. |
+
+### 44. VoicePress (gate, compressor, ceiling)
+**For:** finishing a vocal with three faders: GATE, then COMPRESSION, then an OUTPUT CEILING.
+**Starts neutral:** GATE off, COMPRESSION 0, CEILING -1 dB (only stops overs).
+**Quick start:** **Vocal Control**, **Rap Lead**, **Soft Ballad**, **Podcast Voice**, **Doubles Tight**,
+**Ad-lib Punch**, **Gate Only**.
+
+| Control | What it does |
+|---|---|
+| **GATE** | Raise until breaths and room noise between lines go quiet, but every word still comes through. |
+| **COMPRESSION** | Pull down to even the vocal out: -8 gentle, -12 to -18 a typical lead, -24 heavy. |
+| **OUTPUT CEILING** | The loudest any peak can be. -1 dB is safe for streaming. |
+| **COMP + CEILING LINK** | Brings the pressed vocal back up so its loudest peaks sit on the ceiling. |
+| **SIGNAL PATH** GATE / COMPRESS / LIMIT | Click a stage to switch it in or out. |
+| Meters + **RESET** | INPUT LEVEL, how much each stage takes off, TOTAL, OUTPUT PEAK. |
+
+### 45. SilkContour (passive-style tone shaper)
+**For:** two classic passive-style tone sections in a row: BROADBAND, then MIDRANGE. Smooth, musical EQ.
+**Starts flat:** every BOOST / ATTEN / DIP at 0. Turn a knob, then pick its frequency.
+**Quick start:** **Vocal Silk**, **808 Low Trick**, **Banjo Air**, **Fiddle Sweet**, **Slide Body**, **Bass Warm**,
+**Mix Polish**.
+
+| Control | What it does |
+|---|---|
+| **LOW BOOST + LOW ATTEN** at **LOW FREQ** | Each on its own, or both together for the old trick: a deep bump with the mud dipped out above it. |
+| **HIGH BOOST** at **HIGH FREQ**, **BANDWIDTH** SHARP / WIDE | Air or presence, narrow or broad. |
+| **HIGH ATTEN** at **ATTEN FREQ** 5 / 10 / 20 kHz | Softens the very top. |
+| **LOW-MID BOOST**, **MID DIP**, **HIGH-MID BOOST** (MIDRANGE) | Body; clean out boxiness or honk; bite. |
+| Per section: **EQ IN / OUT**, **NOISE FILTER** 50 / 60 Hz, **OUTPUT TRIM**, **BYPASS** | Compare, remove hum, set the level, switch the section off. |
+| **VU**, **CLIP** + **CLIP RESET** | Each section's output (0 VU = -18 dBFS); lamp over 0 dBFS. |
+
+### 46. MotionField (chorus, delay, reverb + morph)
+**For:** chorus, delay and reverb in a row, with a MORPH SLIDER that moves any one control for you.
+**Starts dry:** WET / DRY 0. Turn it up to hear the effects.
+**Quick start:** **Ambient Space**, **Vocal Throw**, **Banjo Shimmer**, **Fiddle Hall**, **Swell Rider**,
+**Wide Chorus**, **Dub Echo**.
+
+| Control | What it does |
+|---|---|
+| Per effect: **ENABLE**, **INPUT GAIN** | Switch it in; how much of your sound goes in. |
+| **CHORUS** TYPE 1 / 2, INTENSITY, WIDTH | Classic two-voice or thick four-voice; depth; stereo spread. |
+| **DELAY** SYNC (1/16 - 1/1) or ms, FEEDBACK, HP / LP, MOD, PING PONG | Echo time, repeats, the tone of each repeat, tape wobble, left-right bounce. |
+| **REVERB** HUGE / PLATE, DECAY, PREDELAY | Big hall or dense bright plate; how long; the gap before it starts. |
+| **ROUTING**: CHORUS TO DELAY, DELAY TO REVERB | Feed one effect into the next. |
+| **MORPH**: ASSIGN, RANGE MIN / MAX, slider, **A / B** | Pick a control, set the range, then move the slider (or press A / B). |
+| **AUTO** + SENSITIVITY, ATTACK, RELEASE | Your playing moves the morph: louder = further along. |
+| **GLOBAL REVERSE**, **RESET PARAM** | Flip the slider; set the range back to 0-100 %. |
+| **WET / DRY** | How much effect you hear. |
+
+### 47. ReelAura (tape machine + tape echo)
+**For:** tape colour, saturation, wow, flutter and hiss, with a tape echo after it.
+**Starts clean:** SATURATION 0, no wow / flutter / noise, echo levels at -INF (the tape's own tone is still there).
+**Quick start:** **Ambient Space**, **Warm Bus Tape**, **Vintage 7.5**, **Slapback Vocal**, **Banjo Echo**,
+**Hot 808 Tape**, **Echo Return**.
+
+| Control | What it does |
+|---|---|
+| **INPUT / OUTPUT** faders, **INVERSE LINK** | Drive the tape; level after. INVERSE LINK moves them against each other (more drive, same loudness). |
+| **TAPE CHARACTER** A / B / C | Modern and clean, classic and warm, vintage thick and gritty. |
+| **SPEED** 15 / 7.5 IPS, **BIAS** | 15 = tight lows, open highs; 7.5 = bigger low bump, softer top. BIAS +3 / +5 = cleaner, duller. |
+| **SATURATION**, **WOW**, **FLUTTER**, **NOISE ON** | How hard the tape is hit; slow drift; fast shimmer; hiss. |
+| **TRACK SELECT** A / B / A+B | Left only, right only, or stereo. |
+| **VU** INPUT / OUTPUT, **CALIBRATION**, **CLIP** + **RESET** | 0 VU = -18 dBFS + calibration. |
+| **DELAY**: SLAP / FEEDBACK / PING PONG, LEFT / RIGHT time + **LEVEL**, **SYNC**, **LINK** | One echo, repeats, or bouncing repeats. Turn up LEVEL to hear them. SYNC snaps to notes at the song tempo. |
+| **ROUTING** INSERT / SEND - RETURN | Tape + echo, or echo only (for an effects return track). |
+
+### 48. PeakCitadel (look-ahead limiter)
+**For:** making the mix louder while no peak ever goes over the OUTPUT CEILING. Put it last on the master.
+**Starts with THRESHOLD 0** = no extra loudness.
+**Quick start:** **Streaming -1 TP**, **Analog Glue**, **CD 16-bit**.
+
+| Control | What it does |
+|---|---|
+| **THRESHOLD** | Pull it down: -6 = 6 dB louder, the limiter holds the peaks. |
+| **OUTPUT CEILING**, **LINK** | The highest a peak may reach (-1 dBFS is safe for streaming). LINK moves THRESHOLD and CEILING together. |
+| **MODE** BASIC / ADVANCED / MULTIBAND | One limiter; band GAINs only change what it listens to; or 5 bands sharing the work. |
+| **SHARE**, **ISOLATION** (MULTIBAND) | SHARE high = that band gives way more. ISOLATION 0 = every band ducks the same (safe), 100 = the busiest bands do the work. |
+| Per band: GAIN ±18 dB, RELEASE (or LINK to MASTER RELEASE), meters; drag 1-4 on the screen | Band levels, recovery, crossovers. |
+| **RELEASE BEHAVIOR** MANUAL / AUTO / AUTO 2 | Set times; quick peaks recover fast; heavy limiting recovers slower. |
+| **PROFILE** TRANSPARENT / PUNCH / AGGRESSIVE | 5 ms look-ahead; 1.5 ms keeps the attack; 0.5 ms + soft clip in front. |
+| **DOMAIN** DIGITAL / TRUE PEAK / ANALOG | Sample peaks; also between samples (streaming); soft rounded knee. |
+| **DITHER**, **QUANTIZE**, **NOISE SHAPING** | Only for the final export (16-bit CD: TYPE A + MEDIUM). |
+Latency is 6 ms, reported to your DAW.
+
+### 49. ToneCompass (tone matcher)
+**For:** listening to your track and gently steering its tone toward a target shape.
+**Starts with AMOUNT 0** = nothing changes. Pick INSTRUMENT and CATEGORY, then raise AMOUNT.
+**Quick start:** **Vocal Clean**, **Rap Vocal Forward**, **Mix Polish**, **Warm Mix**, **Banjo Sparkle**,
+**Fiddle Smooth**, **808 Focus**, **Hi-Hat Air**, **Make Room (side-chain)**.
+
+| Control | What it does |
+|---|---|
+| **INSTRUMENT**, **CATEGORY** | What the track is, and the flavour of target. |
+| **AMOUNT** | How far it steers toward the target. |
+| **LEARN**, **TARGET 1-5**, **LOCK TARGET** | Play a reference you love, press LEARN, let it play, press LEARN again: saved in TARGET 1-5. |
+| **CUT / BOOST** | The most it may cut or boost anywhere. |
+| **HEAR CHANGE** | Plays only what the cuts (or boosts) are doing. |
+| **DYNAMIC - STATIC**, **ATTACK / RELEASE** | 0 follows the music moment to moment, 100 sets one fixed curve. |
+| **ZONE LIMITS** (lows, low-mids, high-mids, highs), **DETAIL** | How far it may go in each zone; 100 = precise, 0 = broad. |
+| Nodes 1-8, **SELECTED NODE**, **TILT**, **OFFSET**, **HP / LP** | Your own EQ on top. Drag nodes on the screen. |
+| **MIX AWARE** + **LEVEL** | Feed the rest of the mix to the side-chain: it makes room where the mix is busy. |
+| **STEREO** LINKED / SPLIT L/R / M/S | One curve, or two. |
+| **AUTO MAKEUP**, **LIMITER** | Keeps the loudness; stops overs. No latency. |
+
+### 50. StemCouncil (console channel on every stem)
+**For:** turning your session into one console. Put one on **every** stem: each becomes one channel of the same desk,
+and the strip row at the bottom shows every StemCouncil in the song.
+**Quick start:** **Studio Clean**, **Kick Punch**, **808 Solid**, **Hats Crisp**, **Lead Vocal**, **Banjo Bright**,
+**Fiddle Smooth**, **Drum Bus Glue**.
+
+| Control | What it does |
+|---|---|
+| **CHANNEL** 1-16 + name | Where this channel sits on the desk. |
+| Strip row | Every StemCouncil's fader, pan, M and S. Move any of them from any plate. |
+| Stage chips INPUT > EQ > DYNAMICS > INSERT > OUTPUT | Switch whole stages in or out. |
+| **INPUT**: LINE / MIC / ANALOG, TRIM, PAD -20, POLARITY, NOISE (hum 50 / 60 Hz), HPF / LPF | Colour, level and cleanup. |
+| **EQ**: LF / LMF / HMF / HF (shelf or bell, GAIN, FREQ, Q), **SOLO** | Four bands; SOLO = hear only what the EQ changes. |
+| **DYNAMICS**: gate GATE / EXPAND / DUCK (THRESH OFF = not used), compressor COMPRESSOR / CONSOLE / FAST (THRESHOLD 0 = not used), SIDECHAIN EQ, EXT SC, LISTEN | Gate, then compressor. EXT SC keys from the side-chain input; LISTEN plays the key. |
+| **STEREO** STEREO / DUAL / M/S | How dynamics listen: linked, L + R, or mid + side. |
+| **INSERT**: TAPE / TUBE / CLIPPER / EXCITER / DE-ESSER / TRANSIENT, AMOUNT, EXPAND (TONE) | One colour processor. AMOUNT 0 = untouched. |
+| **GROUP** 1-8, **ASSIGN**, **RENAME**, **LOCK**, **CLEAR**, **CHANNEL LINK** | Groups: LOCK + CHANNEL LINK make the group's faders move together. |
+| **TRACK ORDER** UP / DOWN, **BANK**, **VIEW** | Move this channel in the strip row; show 1-8 or 9-16; show only this group. |
+| **MASTER**: WIDTH, MAX WIDTH, PAN, PROTECT LOWS, REVERSE, MONITOR, VU CAL / SOURCE | Stereo and checks. PROTECT LOWS = mono under the set frequency. |
+| **OUTPUT** L / R faders (LINKED), VU, PEAK + **CLR**, **FADER**, **MUTE**, **SOLO** | Level out. SOLO is solo-in-place across every StemCouncil. |
+| **MASTER BYPASS** | The untouched sound. No latency. |
+
+### 51. StackLock (vocal stack alignment)
+**For:** locking doubles, harmonies and ad-libs to the lead, in time and in pitch. Put one StackLock on **every**
+vocal track: lead, doubles, harmonies, ad-libs. They find each other and all show in the **TRACKS** list.
+A fresh StackLock just passes the sound through until you capture a take.
+
+**How to use it (3 steps):**
+1. On the lead press **REF**. Each **REF GROUP** (A-D) has one reference: e.g. A = the lead stack, B = the ad-lib
+   stack. Give every other track the group it belongs to.
+2. Press **CAPTURE ALL** (or **CAP** on single tracks), play the section once, then stop. Every track is captured
+   against the song position.
+3. Each take is analysed and locked to its reference. While the song plays over a captured part, the aligned take
+   plays instead of the original. Edited a take? Capture it again (play over just that part to punch it in).
+
+**Quick start:** **Tight Doubles**, **Loose Natural Doubles**, **Stacked Harmony**, **Ad-lib Follow**, **Time Only**,
+**Pitch Only**, **Gang Vocal Width**.
+
+| Control | What it does |
+|---|---|
+| **TRACKS** list: REF, name / state, CAP, S, M, LVL | Every StackLock in the song. Click REF, CAP, S or M on any row; drag LVL left / right. **1-8 / 9-16** pages. |
+| **CAPTURE ALL**, status, TRACKS n / 16, REFERENCES n / 4 | Arms every track. The status says CAPTURING, ANALYSING, ALIGNING, SYNC READY or what is missing. |
+| **TIME ON** + **LOCK** (GLOBAL ALIGN) | How far the timing is pulled onto the reference (100 = all the way). |
+| **PITCH ON** + **LOCK** | How far the tuning is pulled. Harmonies keep their interval (a third stays a third) and follow the reference's melody. |
+| **GLOBAL LINK** | Shares the GLOBAL ALIGN settings, RESOLUTION, STEREO MODE, SOLO MODE and SKIP REF with every linked track. |
+| **TIME MODE** A TIGHT / B LOOSE | Tight follows every little push; loose keeps the singer's feel and only fixes the bigger drifts. |
+| **PITCH MODE** NATURAL / VIBRATO | NATURAL fixes the pitch line but keeps each singer's own vibrato; VIBRATO copies the reference's wobble too. |
+| **TRANSPOSE** ±12 st, **FINE** ±100 cents, **FORMANT** ±12 st | Move the take's pitch; FORMANT changes the voice's colour (bigger / smaller) without changing the note. |
+| **NOISE FILTER** AUTO / ON / OFF | Lowers the take's own noise floor between words (ON = stronger). |
+| **LVL**, **REF**, **CAP**, **S**, **M** | This track's level and buttons (the same as its row in the list). |
+| **TIMELINE**: reference lane (amber) + this track (grey = captured, cyan = aligned) | Drag to select a **region**; double-click = no region; mouse wheel / **SCROLL** to move. |
+| **MARKERS**, **OVERLAY** | Show phrase markers; draw the reference over this track. |
+| **SPLIT** | Press at two playhead positions to mark a region between them. |
+| **SKIP REF** | Leaves the take alone wherever the reference is silent (ad-libs that sing over gaps). |
+| **BYPASS REGION** | The selected region plays exactly as sung. |
+| **ZOOM - / +**, **FIT**, **RESOLUTION** LOW / MEDIUM / HIGH | View; RESOLUTION = how fine the timing match is (HIGH = finest). |
+| **SELECTED REGION**: TIME, PITCH, TIME MODE, TRANSPOSE, FORMANT, FINE | Inside the region these replace the track's own settings. **CLEAR REGION** removes it. |
+| **LINK TO PLAYHEAD** | The region follows the phrase being played. |
+| **STEREO MODE** SUM / DUAL / MID-SIDE | SUM = one mono take (vocals), DUAL = left and right kept, MID-SIDE = the side is moved in time only. |
+| **SOLO MODE** NORMAL / EXCLUSIVE | Several solos at once, or only the newest one. |
+| **AUTO SCROLL**, **TOOLTIPS**, **WARNINGS** | The timeline follows the playhead; help lines; problem notes (no song position, no reference, missed samples). |
+| **EXPORT CAPTURE** | Writes the aligned take as a WAV to Documents\HEM StackLock (its name says where it starts in the song). |
+| **CLEAR CAPTURE**, **CLEAR CACHE** | Forget this track's take; work the alignment out again. |
+| **SHORTCUTS** | Opens the help page. |
+| **BYPASS** | The untouched sound. No latency. |
+
+**Good to know:** captures live in memory and are **not saved with the project**: after reopening a song, press
+CAPTURE ALL and play the part once more. StackLock needs a DAW that sends the song position while it plays (FL Studio, Reaper, Ableton, Cubase,
+Studio One do). If yours does not (a simple audio editor may not), the plate warns "host sends no song position".
+Capture up to 10 minutes per track.
+
 ## Part 4. A good order on a vocal and on a mix
 
 **Vocal:** LevelPilot -> Parametric EQ -> Compressor or Optical Compressor -> Tube Compressor or Tape Saturator
@@ -628,6 +1111,11 @@ Stereo Delay -> Reverb.
 **Drums:** Transient Shaper -> Tape Saturator -> MixBond or VCA Compressor on the drum bus.
 **Mix bus:** MixBond (2-3 dB) -> Tape Saturator (light) -> Parametric EQ (gentle, LINEAR PHASE) ->
 Master Limiter (last).
+
+**Vocal stack:** StackLock on every vocal track (lead = REF), then VoicePress or GlowLevel on each, ChoirForge for
+extra harmonies, and EchoForge / ChamberPlate on sends.
+**Whole session as a console:** StemCouncil on every stem, BusFoundry on the buses, MasterCouncil then PeakCitadel
+on the master.
 
 You never need them all. Add one when you hear the problem it solves.
 
