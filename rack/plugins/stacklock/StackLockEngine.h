@@ -112,8 +112,12 @@ private:
     std::atomic<uint64_t> gen_{1}, seenGen_{0};
     std::atomic<int> reqClear_{0}, reqCache_{0}, reqExport_{0}, busy_{0};
     std::atomic<float> progress_{0.0f};
-    std::atomic<int> regReq_{0}, refSlotUsed_{-1}, warn_{0}, interval_{0}, exportOk_{0}, exportFail_{0};
-    std::atomic<double> regReqA_{0.0}, regReqB_{0.0}, shiftMs_{0.0}, corrCents_{0.0};
+    static constexpr int kMaxMarkers = 1024;
+    std::array<std::atomic<double>, kMaxMarkers> mk_{};
+    std::atomic<int> mkN_{0};
+    std::shared_ptr<const Capture> markerSrc_;   // worker
+    std::atomic<int> refSlotUsed_{-1}, warn_{0}, interval_{0}, exportOk_{0}, exportFail_{0};
+    std::atomic<double> shiftMs_{0.0}, corrCents_{0.0};
     std::shared_ptr<const Capture> myCap_;   // worker
     uint64_t capVersion_ = 0, renderedKey_ = 0, seenKey_ = 0;
     double keySince_ = 0.0;

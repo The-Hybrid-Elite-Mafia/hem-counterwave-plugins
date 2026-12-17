@@ -13,6 +13,8 @@
 #include "tests/TestHarness.h"
 
 #include <chrono>
+#include <cstdio>
+#include <string>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -404,6 +406,19 @@ TEST(stacklock_region_split_bypass_link_playhead) {
         return t;
     }();
     const double mid = 0.5 * (m[8] + m[9]);
+    // start from "no region" so whatever phrase holds the playhead shows up as a change
+    L->setParam(kRegA, 0.0);
+    L->setParam(kRegB, 0.0);
+    {
+        const auto rc = Registry::get().slots[static_cast<std::size_t>(R2->slot())].capture.load();
+        std::string ph;
+        char t[48];
+        for (std::size_t q = 0; rc && q + 1 < rc->markers.size(); q += 2) {
+            std::snprintf(t, sizeof t, " %.2f-%.2f", rc->markers[q], rc->markers[q + 1]);
+            ph += t;
+        }
+        INFO("reference phrases:%s", ph.c_str());
+    }
     for (int k = 0; k < 600; ++k) {
         L->setHostTransport(mid * kFs, false);
         L->process(in, out2, 2, kBlock, nullptr, 0);

@@ -231,11 +231,21 @@ void StackLockEngine::sync() {
             }
         }
     }
-    // LINK TO PLAYHEAD: the worker found the phrase under the playhead
-    if (regReq_.exchange(0)) {
-        push(kRegA, regReqA_.load());
-        push(kRegB, regReqB_.load());
-        cancel_.store(true);
+    // LINK TO PLAYHEAD: the region = the phrase under the playhead
+    if (on(kRegLinkPlay)) {
+        const int n = mkN_.load(std::memory_order_acquire);
+        const double t = pos_ / fs_;
+        for (int i = 0; i + 1 < n; i += 2) {
+            const double a = mk_[static_cast<std::size_t>(i)].load(std::memory_order_relaxed), b = mk_[static_cast<std::size_t>(i) + 1].load(std::memory_order_relaxed);
+            if (t >= a && t < b) {
+                if (std::fabs(a - P(kRegA)) > 1e-3 || std::fabs(b - P(kRegB)) > 1e-3) {
+                    push(kRegA, a);
+                    push(kRegB, b);
+                    cancel_.store(true);
+                }
+                break;
+            }
+        }
     }
 }
 
@@ -618,24 +628,17 @@ void StackLockEngine::maybeRender() {
 }
 
 void StackLockEngine::linkPlayhead() {
-    if (pa_[kRegLinkPlay].load() <= 0.5 || !myCap_) return;
-    // phrases of the reference when there is one (the part everybody sings to), else this track's own
+    // hand the phrase markers to the audio thread (the reference's when there is one: the part everybody sings to)
     std::shared_ptr<const Capture> src;
     const int rs = refSlotUsed_.load();
     if (rs >= 0) src = Registry::get().slots[static_cast<std::size_t>(rs)].capture.load();
     if (!src) src = myCap_;
-    const double t = playSec_.load();
-    for (std::size_t i = 0; i + 1 < src->markers.size(); i += 2) {
-        const double a = src->markers[i], b = src->markers[i + 1];
-        if (t >= a && t < b) {
-            if (std::fabs(a - pa_[kRegA].load()) > 1e-3 || std::fabs(b - pa_[kRegB].load()) > 1e-3) {
-                regReqA_.store(a);
-                regReqB_.store(b);
-                regReq_.store(1);
-            }
-            return;
-        }
-    }
+    if (src == markerSrc_) return;
+    markerSrc_ = src;
+    mkN_.store(0, std::memory_order_release);
+    const int n = src ? static_cast<int>(std::min<std::size_t>(src->markers.size(), kMaxMarkers)) & ~1 : 0;
+    for (int i = 0; i < n; ++i) mk_[static_cast<std::size_t>(i)].store(src->markers[static_cast<std::size_t>(i)], std::memory_order_relaxed);
+    mkN_.store(n, std::memory_order_release);
 }
 
 void StackLockEngine::doExport() {
