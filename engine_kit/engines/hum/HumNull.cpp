@@ -1,4 +1,4 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied (PLUGIN CHANGES: "HELD NOTE", from app commit e90f340, plugins 0.5.4) from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "engines/hum/HumNull.h"
 
@@ -392,6 +392,74 @@ std::vector<double> subtractTones(const std::vector<double>& x, double sr, const
     }
     if (removedOut) *removedOut = std::move(removed);
     return res;
+}
+
+// HELD NOTE
+namespace {
+// x shifted down by f to complex baseband, low-passed (two 40 ms boxcars: nulls every 25 Hz, so nothing aliases into
+// the +-isolationHz neighbourhood) and decimated to about 100 Hz. Probing offset d on it equals probing f + d on x.
+struct Baseband {
+    std::vector<std::complex<double>> z;
+    double rate = 0.0;
+    double boxHz = 0.0;
+};
+
+Baseband toBaseband(const std::vector<double>& x, double sr, double f) {
+    Baseband b;
+    const auto L = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(sr / 25.0)));
+    const auto D = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(sr / 100.0)));
+    if (x.size() < 2 * L + D) return b;
+    b.rate = sr / static_cast<double>(D);
+    b.boxHz = sr / static_cast<double>(L);
+    const double om = 2.0 * std::numbers::pi * f / sr;
+    const std::complex<double> rot = std::polar(1.0, -om);
+    std::complex<double> ph = 1.0;
+    std::vector<std::complex<double>> a(x.size());
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        a[i] = x[i] * ph;
+        ph *= rot;
+        if ((i & 1023) == 1023) ph /= std::abs(ph);
+    }
+    // two running means of length L (valid part only), then every D-th sample
+    for (int pass = 0; pass < 2; ++pass) {
+        std::vector<std::complex<double>> m(a.size() - L + 1);
+        std::complex<double> acc = 0.0;
+        for (std::size_t i = 0; i < L; ++i) acc += a[i];
+        m[0] = acc / static_cast<double>(L);
+        for (std::size_t i = L; i < a.size(); ++i) {
+            acc += a[i] - a[i - L];
+            m[i - L + 1] = acc / static_cast<double>(L);
+        }
+        a.swap(m);
+    }
+    for (std::size_t i = 0; i < a.size(); i += D) b.z.push_back(a[i]);
+    return b;
+}
+
+} // namespace
+
+double longestAbsenceSec(const std::vector<double>& x, double sr, double f1, const std::vector<int>& harmonics, const HumConfig& cfg) {
+    if (harmonics.empty()) return 0.0;
+    std::vector<double> fitted;
+    (void)subtractLocked(x, sr, f1, harmonics, cfg, &fitted, harmonics.size() > 1);
+    std::vector<double> left; // mean over the members of (power there) / (power the removal would take), each at most 1
+    double rate = 0.0;
+    std::size_t used = 0;
+    for (int h : harmonics) {
+        const Baseband have = toBaseband(x, sr, h * f1), take = toBaseband(fitted, sr, h * f1);
+        if (have.z.empty() || have.z.size() != take.z.size()) continue;
+        rate = have.rate;
+        left.resize(have.z.size(), 0.0);
+        for (std::size_t i = 0; i < left.size(); ++i) left[i] += std::min(1.0, std::norm(have.z[i]) / std::max(std::norm(take.z[i]), 1e-300));
+        ++used;
+    }
+    if (used == 0) return 0.0;
+    std::size_t run = 0, longest = 0;
+    for (double v : left) {
+        run = v < cfg.absentShare * static_cast<double>(used) ? run + 1 : 0;
+        longest = std::max(longest, run);
+    }
+    return static_cast<double>(longest) / rate;
 }
 
 // ---------------------------------------------------------------- engine

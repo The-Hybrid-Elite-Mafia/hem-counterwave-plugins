@@ -1,4 +1,4 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied (PLUGIN CHANGES: "HELD NOTE", from app commit e90f340, plugins 0.5.4) from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #pragma once
 // cw.hum (HEM Hum Null): steady tonal interference (mains hum and its harmonics, whines) found and subtracted.
@@ -61,6 +61,9 @@ struct HumConfig {
     double memberMaxAboveDb = 6.0;  // ... and may not be more than 6 dB above the family's strongest line
     double memberSteadiness = 0.9;  // family members without a line of their own need a steadier phase
     double maskedBelowDb = -30.0;   // lone steady tones this far under the music in their 1/3 octave: report only
+    double absentShare = 0.25;      // HELD NOTE: the tones count as absent while their power is under this share of the fit
+    double absentFamilySec = 0.06;  // ... all members together for this long = a note that starts and stops, not hum
+    double absentLoneSec = 0.12;    // ... a lone tone has no second line to confirm it, so it must be gone for longer
     double searchHz = 0.1;          // removal: per-window fundamental search range
     double fitSec = 8.0;            // amplitude/phase fit window (hop 1/2, Hann overlap-add)
 };
@@ -97,6 +100,10 @@ std::vector<double> subtractLocked(const std::vector<double>& x, double sampleRa
 // Lone tones: each one fitted and subtracted on its own at its measured frequency.
 std::vector<double> subtractTones(const std::vector<double>& x, double sampleRate, const std::vector<double>& freqsHz, const HumConfig& cfg,
                                   std::vector<double>* removed = nullptr);
+
+// HELD NOTE: longest stretch (seconds) in which every one of the tones (f1 x harmonics) is gone at the same moment although
+// the removal would still subtract it there. 0 for real hum; a played note leaves gaps.
+double longestAbsenceSec(const std::vector<double>& x, double sampleRate, double f1, const std::vector<int>& harmonics, const HumConfig& cfg);
 
 class HumEngine final : public IEngine {
 public:

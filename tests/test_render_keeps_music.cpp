@@ -204,14 +204,15 @@ void air(double overHissDb) {
 // A quiet bass line that rests or comes in late, far under the song: loudness alone would call it hum.
 void rests(double hz) {
     constexpr std::size_t n = 48000 * 45; // in a short clip the detector itself already ignores a tone that rests
-    const char* name[] = {"with a 2 s rest", "coming in after 3 s", "stopping 3 s early"};
-    const std::size_t from[] = {48000 * 7, 0, 48000 * 42}, to[] = {48000 * 9, 48000 * 3, n};
-    for (int kind = 0; kind < 3; ++kind) {
+    const char* name[] = {"with a 2 s rest", "coming in after 3 s", "stopping 3 s early", "struck again every 4 s"};
+    const std::size_t from[] = {48000 * 7, 0, 48000 * 42, 0}, to[] = {48000 * 9, 48000 * 3, n, 0};
+    for (int kind = 0; kind < 4; ++kind) {
         Mono m = labSong(n);
         const double level = rms(m) * std::sqrt(2.0 / 1.0664) * std::pow(10.0, -20.0 / 20.0);
         for (std::size_t i = 0; i < n; ++i)
             if (i < from[kind] || i >= to[kind])
-                for (int h = 1; h <= 4; ++h) m[i] += level / (h * h) * std::sin(kTwoPi * hz * h * static_cast<double>(i) / kFs);
+                // struck again: 0.1 s of silence, then the same note
+                for (int h = 1; h <= 4 && !(kind == 3 && i % 192000 < 4800); ++h) m[i] += level / (h * h) * std::sin(kTwoPi * hz * h * static_cast<double>(i) / kFs);
         const Audio x = stereo(m), y = clean(x, "hum", 1.0);
         const double change = db(toneAmp(y.channel(0), hz) / toneAmp(x.channel(0), hz));
         check(change > -0.5, std::to_string(static_cast<int>(hz)) + " Hz bass 20 dB under the song, " + name[kind] + ", De-Hum 100 %, change dB (needs over -0.5)", change);

@@ -340,12 +340,13 @@ AudioBuffer steadyPart(const std::string& id, const AudioBuffer& before, const A
 
 // HUM OR BASS. A bass note held on 60 Hz, with its harmonics, is a steady mains family like hum is: nothing in the sound
 // tells them apart, except that hum sits far under a song and never rests. So the fitted lines count as a measured
-// defect only when they are at least 16 dB under the song on every channel and are never seen to pause. All others are
+// defect only when they are at least 16 dB under the song on every channel and never leave a gap. All others are
 // judged as music, as before 0.5.3, and the stage says so. What is left: a bass note more than 16 dB under the song
-// that is held without one rest from start to end.
+// that sounds from the first sample to the last without one gap.
 constexpr double kHumUnderSongDb = 16.0;
 constexpr const char* kMaybeBass = "; the steady low tone may be a bass note (too loud for hum, or it rests), so it was treated as music";
-// True when a line that was fitted is missing for 1 s or more in a place quiet enough around it to be sure.
+// Long rests: true when a fitted line is missing for 1 s or more in a place quiet enough around it to be sure. Under music
+// hum::longestAbsenceSec finds the short gaps between struck notes but not these.
 bool pauses(const std::vector<double>& x, const std::vector<double>& removed, double fs, double hz) {
     const auto W = static_cast<std::size_t>(std::lround(fs)), hop = W / 2;
     if (x.size() < 3 * W) return false;
@@ -391,6 +392,14 @@ bool surelyHum(const AudioBuffer& before, const AudioBuffer& candidate, const De
         if (power > song * std::pow(10.0, -kHumUnderSongDb / 10.0)) return false;
         for (const auto& e : lines.events)
             if (e.channel == c && e.peakScore > 0.0 && e.peakScore < 200.0 && pauses(before.channel(c), removed, before.sampleRate(), e.peakScore)) return false;
+        // a played note leaves gaps in which all its harmonics vanish together; hum does not (hum::longestAbsenceSec)
+        const auto f0 = lines.diagnostics.find("hum_family_f0_hz_ch" + std::to_string(c));
+        if (f0 == lines.diagnostics.end() || f0->second <= 0.0) continue;
+        std::vector<int> members;
+        for (const auto& e : lines.events)
+            if (e.channel == c) members.push_back(static_cast<int>(std::lround(e.peakScore / f0->second)));
+        const auto cfg = hum::configForRate(before.sampleRate());
+        if (hum::longestAbsenceSec(before.channel(c), before.sampleRate(), f0->second, members, cfg) >= (members.size() > 1 ? cfg.absentFamilySec : cfg.absentLoneSec)) return false;
     }
     return true;
 }
