@@ -1,8 +1,11 @@
 // Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
 // PLUGIN CHANGES: the "dereverb" (Space Reclaim) slot from app commit fdef8c7 (v1.3.0), marked "SPACE RECLAIM".
+// PLUGIN CHANGES: "MEASURED DEFECT" (plugins 0.5.3): the hum and hiss an engine measured no longer count as music when
+// the Musical DNA and the budget judge its repair; and "SMALLER STEPS": more back-off steps before a repair is dropped.
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "core/continuum/Continuum.h"
 
+#include "core/numerics/Stft.h" // MEASURED DEFECT
 #include "core/project/Sha256.h"
 #include "engines/air/Air.h"
 #include "engines/clean/AutoChain.h"
@@ -283,6 +286,63 @@ double energy(const AudioBuffer& a) {
     return e;
 }
 
+// MEASURED DEFECT. The guards compare a repair with the damaged recording, so even a perfect hum or hiss removal looked
+// like damage: with hum at -47 dBFS and hiss at -50 dBFS on lab music, the true clean music itself fails 4 and 10 of the
+// 20 DNA checks, and De-Hum and De-Noise were undone every time. The judged signal is therefore the repair PLUS the
+// part of what was removed that is no more than the steady defect that was measured. Everything removed beyond that is
+// missing from the judged signal and is still judged as damage, against the same limits as before.
+AudioBuffer steadyPart(const std::string& id, const AudioBuffer& before, const AudioBuffer& after) {
+    AudioBuffer g(before.channels(), before.frames(), before.sampleRate());
+    if (id != "hum" && id != "denoise") return g;
+    const std::size_t N = before.frames();
+    const double fs = before.sampleRate();
+    for (int c = 0; c < before.channels(); ++c) {
+        std::vector<double> removed(N);
+        for (std::size_t i = 0; i < N; ++i) removed[i] = before.channel(c)[i] - after.channel(c)[i];
+        if (id == "hum") {
+            // Hum does not get louder with the music: 0.5 s levels of what was removed, held to 2 dB over their median.
+            const std::size_t hop = std::max<std::size_t>(1, static_cast<std::size_t>(std::lround(0.25 * fs)));
+            std::vector<double> level;
+            for (std::size_t s = 0; s < N; s += hop) {
+                const std::size_t a = s > hop ? s - hop : 0, b = std::min(N, s + hop);
+                double e = 0.0;
+                for (std::size_t i = a; i < b; ++i) e += removed[i] * removed[i];
+                level.push_back(std::sqrt(e / static_cast<double>(b - a)));
+            }
+            if (level.empty()) continue;
+            auto sorted = level;
+            std::nth_element(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(sorted.size() / 2), sorted.end());
+            const double most = 1.259 * sorted[sorted.size() / 2];
+            for (std::size_t i = 0; i < N; ++i) {
+                const std::size_t k = std::min(i / hop, level.size() - 1), k1 = std::min(k + 1, level.size() - 1);
+                const double t = static_cast<double>(i - k * hop) / static_cast<double>(hop);
+                const double l = level[k] + std::min(t, 1.0) * (level[k1] - level[k]);
+                g.channel(c)[i] = l > most ? removed[i] * most / l : removed[i];
+            }
+        } else {
+            // Hiss: per band, up to 10 dB over the measured floor (a random peak passes that once in about 20000 cells).
+            auto cfg = denoise::configForRate(fs);
+            const auto floor = denoise::estimateNoise(before.channel(c), fs, cfg);
+            auto R = stft::analyze(removed, fs, floor.fftSize, floor.hop);
+            for (std::size_t t = 0; t < R.frames; ++t)
+                for (std::size_t k = 0; k < R.bins && k < floor.medianPsd.size(); ++k) {
+                    const double p = std::norm(R.at(t, k)), most = 10.0 * floor.medianPsd[k];
+                    if (p > most) R.at(t, k) *= std::sqrt(most / p);
+                }
+            g.channel(c) = stft::synthesize(R);
+            g.channel(c).resize(N, 0.0);
+        }
+    }
+    return g;
+}
+
+AudioBuffer plus(const AudioBuffer& a, const AudioBuffer& b) {
+    AudioBuffer o = a;
+    for (int c = 0; c < a.channels(); ++c)
+        for (std::size_t i = 0; i < a.frames(); ++i) o.channel(c)[i] += b.channel(c)[i];
+    return o;
+}
+
 double diffEnergy(const AudioBuffer& a, const AudioBuffer& b) {
     double e = 0.0;
     for (int c = 0; c < a.channels(); ++c)
@@ -508,7 +568,14 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
     R.budgetOn = bud.has_value();
     // A try passes when the Musical DNA is kept AND the cumulative correction budget is not exceeded.
     budget::HzRanges allowed; // per stage: the narrow defect lines it is allowed to remove (hum and steady tones)
-    auto judge = [&](const std::string& id, const AudioBuffer& before, const AudioBuffer& cand, dna::Verdict& v, budget::StageReport& br) {
+    std::optional<AudioBuffer> defect; // MEASURED DEFECT: hum and hiss removed so far, by the stages that were kept
+    auto judge = [&](const std::string& id, const AudioBuffer& beforeIn, const AudioBuffer& candIn, dna::Verdict& v, budget::StageReport& br) {
+        const bool steady = id == "hum" || id == "denoise";
+        std::optional<AudioBuffer> b2, c2;
+        if (defect) { b2 = plus(beforeIn, *defect); c2 = plus(candIn, *defect); }
+        if (steady) c2 = plus(c2 ? *c2 : candIn, steadyPart(id, beforeIn, candIn));
+        const AudioBuffer& before = b2 ? *b2 : beforeIn;
+        const AudioBuffer& cand = c2 ? *c2 : candIn;
         v = D.evaluate(cand);
         bool ok = v.pass;
         if (bud) {
@@ -572,7 +639,7 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
             } else {
                 v = vm;
                 br = bm;
-                for (double k : {0.7, 0.5, 0.35, 0.25}) {
+                for (double k : {0.7, 0.5, 0.35, 0.25, 0.18, 0.125, 0.09, 0.0625}) { // SMALLER STEPS (the app stops at 0.25)
                     AudioBuffer b = weighted(y, full, std::vector<double>(N, 1.0), k);
                     dna::Verdict vb;
                     budget::StageReport bb;
@@ -611,13 +678,18 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
         auto added = R.ledger->addStage(a.id, a.name, run->detection.engineId.empty() ? a.id : run->detection.engineId, "continuum-1.0",
                                         a.provenance, params, y, tryOut);
         if (!added) return std::unexpected(added.error());
+        if (a.id == "hum" || a.id == "denoise") { // MEASURED DEFECT
+            auto part = steadyPart(a.id, y, tryOut);
+            defect = defect ? plus(*defect, part) : std::move(part);
+        }
         y = std::move(tryOut);
         R.stages.push_back(std::move(st));
     }
     R.restored = std::move(y);
-    R.finalVerdict = D.evaluate(R.restored);
+    const AudioBuffer finalJudged = defect ? plus(R.restored, *defect) : R.restored; // MEASURED DEFECT
+    R.finalVerdict = D.evaluate(finalJudged);
     R.verification = R.ledger->verify();
-    if (bud) R.finalBudget = bud->measure(R.restored);
+    if (bud) R.finalBudget = bud->measure(finalJudged);
     R.overlaps = budget::findOverlaps(*R.ledger);
     return R;
 }

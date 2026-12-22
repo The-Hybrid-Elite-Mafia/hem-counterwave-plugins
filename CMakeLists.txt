@@ -139,6 +139,13 @@ target_include_directories(hem_plugin_tests PRIVATE tests)
 target_compile_options(hem_plugin_tests PRIVATE ${HEM_WARNINGS})
 add_test(NAME hem_plugin_tests COMMAND hem_plugin_tests)
 
+# Render's cleaners (De-Hum, De-Noise, Space Reclaim) against music whose clean version is known
+add_executable(render_cleaning_tests tests/test_render_cleaning.cpp)
+target_link_libraries(render_cleaning_tests PRIVATE cw_engines)
+foreach(cleaner IN ITEMS hum denoise dereverb clean)
+  add_test(NAME render_cleaning_${cleaner} COMMAND render_cleaning_tests ${cleaner})
+endforeach()
+
 add_executable(sibilance_core_tests
   ${CW_DIR}/tests/TestMain.cpp
   tests/AllocCounter.cpp
