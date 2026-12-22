@@ -600,11 +600,21 @@ void RenderCore::runRender(const Settings& s) {
     snap.jobMs = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
     bool heldBack = false; // the steady low tone was too loud to be surely hum
-    for (const auto& st : res->stages) heldBack |= st.id == "hum" && st.status.find("bass note") != std::string::npos;
+    bool tookTone = false; // taken out as hum: a quiet bass note held through the whole song cannot be told from it
+    for (const auto& st : res->stages) {
+        if (st.id != "hum") continue;
+        const bool maybeBass = st.status.find("bass note") != std::string::npos;
+        heldBack |= maybeBass;
+        tookTone |= !maybeBass && st.status.starts_with("kept");
+    }
+    // The screen shows about 80 characters of this line, so a warning goes first.
+    const char* first = heldBack   ? "De-Hum held back: that low tone may be a bass note. "
+                        : tookTone ? "De-Hum took out a steady low tone. Held bass looks the same: check REMOVED. "
+                                   : "";
     char buf[256];
-    std::snprintf(buf, sizeof buf, "Rendered: %d of %d stage(s) kept, change %.1f dB re song, DNA %d/%d%s. %s",
+    std::snprintf(buf, sizeof buf, "%sRendered: %d of %d stage(s) kept, change %.1f dB re song, DNA %d/%d%s.%s", first,
                   kept, proposed, snap.changeDbReSong, snap.dnaPassed, snap.dnaChecks, res->stopped ? " (Continuum stopped early)" : "",
-                  heldBack ? "De-Hum held back: that low tone may be a bass note." : "Play the clip to hear it.");
+                  *first ? "" : " Play the clip to hear it.");
     snap.status = buf;
     meters_[0].store(snap.dnaChecks > 0 ? static_cast<float>(snap.dnaPassed) / static_cast<float>(snap.dnaChecks) : 0.0f, std::memory_order_relaxed);
     meters_[1].store(static_cast<float>(std::clamp(1.0 - snap.dnaWorstRatio, 0.0, 1.0)), std::memory_order_relaxed);

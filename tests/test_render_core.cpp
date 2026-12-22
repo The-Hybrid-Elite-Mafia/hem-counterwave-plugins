@@ -140,6 +140,40 @@ TEST(render_zero_settings_propose_nothing) {
     CHECK(core.state() != State::Rendered);
 }
 
+// De-Hum cannot tell mains hum from a quiet bass note held through the whole song. When it takes such a tone out the
+// status line has to say so; when there was nothing to take it must not. (0.5.4's first builds said nothing.)
+TEST(render_says_when_it_took_out_a_steady_low_tone) {
+    const auto statusWith = [](double tone) {
+        cw::AudioBuffer x(2, static_cast<std::size_t>(12 * kFs), kFs);
+        std::uint32_t seed = 9;
+        for (std::size_t i = 0; i < x.frames(); ++i) {
+            const double t = static_cast<double>(i) / kFs, u = std::fmod(t, 0.5), w = 2.0 * 3.14159265358979323846;
+            static constexpr double kNotes[] = {330.0, 392.0, 440.0, 523.0};
+            const double f = kNotes[static_cast<std::size_t>(t * 2.0) % 4];
+            seed = seed * 1664525u + 1013904223u;
+            double v = 0.3 * std::exp(-4.0 * u) * (std::sin(w * f * t) + 0.5 * std::sin(w * 2.0 * f * t)) +
+                       0.05 * std::exp(-40.0 * u) * (seed / 2147483648.0 - 1.0);
+            for (int h = 1; h <= 3; ++h) v += tone / h * std::sin(w * 60.0 * h * t);
+            for (int c = 0; c < 2; ++c) x.channel(c)[i] = v;
+        }
+        Settings s;
+        s.depth = 1.0;
+        s.slot[hem::render::kSlotHum] = 1.0;
+        RenderCore core;
+        core.prepare(kFs, 2, 30.0);
+        CHECK(core.loadClip(x, 0));
+        core.pressAnalyze(s);
+        core.waitIdle();
+        core.pressRender(s);
+        core.waitIdle();
+        const auto status = core.snapshot().status;
+        INFO("60 Hz at %.4f: %s", tone, status.c_str());
+        return status;
+    };
+    CHECK(statusWith(0.004).find("took out a steady low tone") != std::string::npos);
+    CHECK(statusWith(0.0).find("steady low tone") == std::string::npos);
+}
+
 TEST(render_matches_app_engine_bit_for_bit_and_improves_lab_song) {
     const double seconds = 20.0;
     const auto song = cw::bench::makeLabSong(seconds, kFs, 7);
