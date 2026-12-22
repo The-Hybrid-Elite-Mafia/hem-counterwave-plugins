@@ -1,5 +1,5 @@
 // Copied from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
-// PLUGIN CHANGES: "QUIET DETAIL" (plugins 0.5.4): step 5 below.
+// PLUGIN CHANGES: "QUIET DETAIL" (plugins 0.5.4): step 5 below; "NO FLIP" (plugins 0.5.4): step 3.
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #pragma once
 // cw.denoise: broadband noise floor (hiss, static) removal. Phase I.
@@ -15,6 +15,8 @@
 // 3. Decision: the floor is reported only when it is stationary: in at least half of the 1 kHz .. 0.9 x Nyquist bins
 //    its 90th/10th percentile ratio over the song is under 6 dB. Music minima jump around; a real hiss floor does not.
 //    No event, no processing: on clean material the engine does nothing.
+//    NO FLIP: one hard line (0.40 of the bins) switched the whole cut on or off between nearly equal recordings.
+//    The cut now grows with the share of confirmed bins, from none at 0.25 to all of it at 0.45.
 // 4. Repair: MMSE log-spectral amplitude estimator (Ephraim & Malah 1985) with decision-directed a-priori SNR
 //    (alpha 0.98, xi >= -25 dB) and a gain floor of -reduction_db. The output is a real-valued gain per (frame, bin)
 //    in [floor, 1]: nothing is ever added.
@@ -47,7 +49,8 @@ struct NoiseConfig {
     std::size_t detailMinBins = 48;      // ... and at least this many bins
     std::size_t detailFrames = 6;        // ... median over this many frames to each side
     double detailRange = 0.25;           // ... cut fully withdrawn this far over the chance level
-    double stationaryFraction = 0.4;  // share of considered bins that must be confirmed to report a floor
+    double stationaryFraction = 0.25; // share of considered bins that must be confirmed to report a floor...
+    double fullFraction = 0.45;       // ... and to use the whole cut (NO FLIP)
 };
 NoiseConfig configForRate(double sampleRate);
 
@@ -74,6 +77,7 @@ double calibratedBias(const NoiseConfig& cfg, double sampleRate);
 
 NoiseProfile estimateNoise(const std::vector<double>& x, double sampleRate, const NoiseConfig& cfg);
 bool floorIsStationary(const NoiseProfile& p, const NoiseConfig& cfg);
+double floorCertainty(const NoiseProfile& p, const NoiseConfig& cfg); // 0..1, NO FLIP
 
 struct DenoiseStats {
     double meanGainDb = 0.0;    // mean over all (frame, bin) cells

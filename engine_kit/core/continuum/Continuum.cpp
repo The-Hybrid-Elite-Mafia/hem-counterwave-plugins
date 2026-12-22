@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -338,20 +339,58 @@ AudioBuffer steadyPart(const std::string& id, const AudioBuffer& before, const A
 }
 
 // HUM OR BASS. A bass note held on 60 Hz, with its harmonics, is a steady mains family like hum is: nothing in the sound
-// tells them apart except how loud they are. Hum sits far under a song; a bass note does not. So the fitted lines count
-// as a measured defect only when they are at least 16 dB under the song on every channel. Louder ones are judged as music,
-// as before 0.5.3, and the stage says so.
+// tells them apart, except that hum sits far under a song and never rests. So the fitted lines count as a measured
+// defect only when they are at least 16 dB under the song on every channel and are never seen to pause. All others are
+// judged as music, as before 0.5.3, and the stage says so. What is left: a bass note more than 16 dB under the song
+// that is held without one rest from start to end.
 constexpr double kHumUnderSongDb = 16.0;
-constexpr const char* kMaybeBass = "; the steady low tone is loud enough to be a bass note, so it was treated as music";
-bool surelyHum(const AudioBuffer& before, const AudioBuffer& candidate) {
+constexpr const char* kMaybeBass = "; the steady low tone may be a bass note (too loud for hum, or it rests), so it was treated as music";
+// True when a line that was fitted is missing for 1 s or more in a place quiet enough around it to be sure.
+bool pauses(const std::vector<double>& x, const std::vector<double>& removed, double fs, double hz) {
+    const auto W = static_cast<std::size_t>(std::lround(fs)), hop = W / 2;
+    if (x.size() < 3 * W) return false;
+    std::vector<double> window(W);
+    for (std::size_t i = 0; i < W; ++i) window[i] = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(i) / static_cast<double>(W));
+    auto level = [&](const std::vector<double>& v, std::size_t s, double f) {
+        const std::complex<double> turn = std::polar(1.0, -2.0 * std::numbers::pi * f / fs);
+        std::complex<double> sum = 0.0, phase = 1.0;
+        for (std::size_t i = 0; i < W; ++i) {
+            sum += window[i] * v[s + i] * phase;
+            phase *= turn;
+            if ((i & 1023) == 1023) phase /= std::abs(phase);
+        }
+        return std::abs(sum);
+    };
+    std::vector<double> fitted;
+    for (std::size_t s = 0; s + W <= x.size(); s += hop) fitted.push_back(level(removed, s, hz));
+    auto sorted = fitted;
+    std::nth_element(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(sorted.size() / 2), sorted.end());
+    const double usual = sorted[sorted.size() / 2];
+    int missing = 0;
+    for (std::size_t k = 0; k < fitted.size(); ++k) {
+        const std::size_t s = k * hop;
+        double around = 0.0, all = 0.0; // the music next to the line (the window reaches 2 Hz to each side)
+        for (double off : {-5.0, -3.5, 3.5, 5.0}) around = std::max(around, level(x, s, hz + off));
+        for (std::size_t i = 0; i < W; ++i) all += std::abs(x[s + i]);
+        const bool silence = all <= 0.05 * usual; // nothing recorded at all: hum would be missing there too
+        missing = (!silence && around < 0.3 * usual && level(x, s, hz) < 0.4 * usual) ? missing + 1 : 0;
+        if (missing >= 2) return true;
+    }
+    return false;
+}
+bool surelyHum(const AudioBuffer& before, const AudioBuffer& candidate, const DetectionResult& lines) {
     for (int c = 0; c < before.channels(); ++c) {
-        double lines = 0.0, song = 0.0;
+        double power = 0.0, song = 0.0;
+        std::vector<double> removed(before.frames());
         for (std::size_t i = 0; i < before.frames(); ++i) {
             const double d = before.channel(c)[i] - candidate.channel(c)[i];
-            lines += d * d;
+            removed[i] = d;
+            power += d * d;
             song += candidate.channel(c)[i] * candidate.channel(c)[i];
         }
-        if (lines > song * std::pow(10.0, -kHumUnderSongDb / 10.0)) return false;
+        if (power > song * std::pow(10.0, -kHumUnderSongDb / 10.0)) return false;
+        for (const auto& e : lines.events)
+            if (e.channel == c && e.peakScore > 0.0 && e.peakScore < 200.0 && pauses(before.channel(c), removed, before.sampleRate(), e.peakScore)) return false;
     }
     return true;
 }
@@ -631,7 +670,7 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
         }
         auto cand = processSlot(a.id, y, *run);
         if (!cand) return std::unexpected(cand.error());
-        const bool maybeBass = a.id == "hum" && !surelyHum(y, *cand); // HUM OR BASS
+        const bool maybeBass = a.id == "hum" && !surelyHum(y, *cand, run->approved); // HUM OR BASS
         measured = a.id == "denoise" || (a.id == "hum" && !maybeBass);
         const auto w = slotTrajectory(info, run->approved, N, fs, s.strength * slotStrengthOf(s, a.id));
         st.frameWeight = frameMax(w, T, hop);

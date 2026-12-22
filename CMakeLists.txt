@@ -149,7 +149,7 @@ endforeach()
 # ... and what they must leave alone: held bass on a mains frequency, quiet breaths, cymbals, tails and air
 add_executable(render_keeps_music_tests tests/test_render_keeps_music.cpp)
 target_link_libraries(render_keeps_music_tests PRIVATE cw_engines)
-foreach(kept IN ITEMS "bass 60" "bass 100" "bass 120" "hum 50" "hum 60" "air 3" "air 6")
+foreach(kept IN ITEMS "bass 60" "bass 100" "bass 120" "hum 50" "hum 60" "rests 60" "rests 120" "air 3" "air 6" "flip")
   string(REPLACE " " ";" kept_args "${kept}")
   string(REPLACE " " "_" kept_name "${kept}")
   add_test(NAME render_keeps_music_${kept_name} COMMAND render_keeps_music_tests ${kept_args})

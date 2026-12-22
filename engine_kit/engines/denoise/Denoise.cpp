@@ -1,4 +1,4 @@
-// Copied (PLUGIN CHANGES: "QUIET DETAIL", see Denoise.h) from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied (PLUGIN CHANGES: "QUIET DETAIL" and "NO FLIP", see Denoise.h) from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "engines/denoise/Denoise.h"
 
@@ -368,7 +368,11 @@ NoiseProfile estimateNoise(const std::vector<double>& x, double sr, const NoiseC
     return p;
 }
 
-bool floorIsStationary(const NoiseProfile& p, const NoiseConfig& cfg) { return p.exposedFraction >= cfg.stationaryFraction; }
+bool floorIsStationary(const NoiseProfile& p, const NoiseConfig& cfg) { return p.exposedFraction > cfg.stationaryFraction; }
+double floorCertainty(const NoiseProfile& p, const NoiseConfig& cfg) {
+    const double t = std::clamp((p.exposedFraction - cfg.stationaryFraction) / (cfg.fullFraction - cfg.stationaryFraction), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
 
 DetailMap findQuietDetail(const std::vector<double>& x, const NoiseProfile& prof, const NoiseConfig& cfg) {
     const std::size_t bins = cfg.fftSize / 2 + 1;
@@ -566,7 +570,8 @@ std::expected<ProcessReport, std::string> DenoiseEngine::process(const AudioBuff
         const auto& x = in.channel(c);
         const auto p = estimateNoise(x, in.sampleRate(), cfg);
         DenoiseStats st;
-        auto y = denoiseChannel(x, p, cfg, w, {}, &st);
+        const double sure = params_.at("force") >= 0.5 ? 1.0 : floorCertainty(p, cfg); // NO FLIP
+        auto y = denoiseChannel(x, p, cfg, w * sure, {}, &st);
         auto& o = out.channel(c);
         for (std::size_t i = 0; i < x.size(); ++i) {
             o[i] = y[0][i];
