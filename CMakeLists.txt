@@ -146,6 +146,15 @@ foreach(cleaner IN ITEMS hum denoise dereverb clean)
   add_test(NAME render_cleaning_${cleaner} COMMAND render_cleaning_tests ${cleaner})
 endforeach()
 
+# ... and what they must leave alone: held bass on a mains frequency, quiet breaths, cymbals, tails and air
+add_executable(render_keeps_music_tests tests/test_render_keeps_music.cpp)
+target_link_libraries(render_keeps_music_tests PRIVATE cw_engines)
+foreach(kept IN ITEMS "bass 60" "bass 100" "bass 120" "hum 50" "hum 60" "air 3" "air 6")
+  string(REPLACE " " ";" kept_args "${kept}")
+  string(REPLACE " " "_" kept_name "${kept}")
+  add_test(NAME render_keeps_music_${kept_name} COMMAND render_keeps_music_tests ${kept_args})
+endforeach()
+
 add_executable(sibilance_core_tests
   ${CW_DIR}/tests/TestMain.cpp
   tests/AllocCounter.cpp

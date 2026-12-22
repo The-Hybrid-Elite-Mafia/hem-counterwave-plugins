@@ -1,4 +1,4 @@
-// Copied unchanged from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
+// Copied (PLUGIN CHANGES: "QUIET DETAIL", see Denoise.h) from The-Hybrid-Elite-Mafia/hem-counterwave, commit 959786ce47580b7754ade305e522a476a7091723 (v1.1.1).
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "engines/denoise/Denoise.h"
 
@@ -370,6 +370,46 @@ NoiseProfile estimateNoise(const std::vector<double>& x, double sr, const NoiseC
 
 bool floorIsStationary(const NoiseProfile& p, const NoiseConfig& cfg) { return p.exposedFraction >= cfg.stationaryFraction; }
 
+DetailMap findQuietDetail(const std::vector<double>& x, const NoiseProfile& prof, const NoiseConfig& cfg) {
+    const std::size_t bins = cfg.fftSize / 2 + 1;
+    DetailMap d;
+    for (std::size_t k = 1; k < bins;) {
+        d.edges.push_back(k);
+        const auto wide = static_cast<std::size_t>(static_cast<double>(k) * (std::pow(2.0, cfg.detailBandOctave) - 1.0));
+        k += std::max(cfg.detailMinBins, wide);
+    }
+    if (d.edges.size() > 1 && bins - d.edges.back() < cfg.detailMinBins) d.edges.pop_back();
+    d.edges.push_back(bins);
+    const std::size_t nb = d.edges.size() - 1;
+    std::vector<float> level; // frames x bands: median of |X|^2 / floor, 1 for the floor alone
+    std::vector<double> r;
+    (void)stft::transform(x, cfg.fftSize, cfg.hop, [&](std::size_t f, std::vector<std::complex<double>>& X) {
+        for (std::size_t b = 0; b < nb; ++b) {
+            r.clear();
+            for (std::size_t k = d.edges[b]; k < d.edges[b + 1]; ++k) {
+                // the tracked floor reads low in the first and last half second: hiss there must not pass for detail
+                const double lam = std::max(prof.lambdaAt(f, k), prof.medianPsd[k]);
+                if (lam > 0.0) r.push_back(std::norm(X[k]) / lam);
+            }
+            level.push_back(static_cast<float>(r.empty() ? 1.0 : quantile(r, 0.5) / std::numbers::ln2));
+        }
+    });
+    const std::size_t frames = nb ? level.size() / nb : 0;
+    d.keep.assign(level.size(), 0.0f);
+    for (std::size_t b = 0; b < nb; ++b) {
+        // chance: the averaged median of n bins wanders by about 0.7 / sqrt(n) (0.14 s holds about 4 separate looks)
+        const double chance = std::max(0.15, 2.0 / std::sqrt(static_cast<double>(d.edges[b + 1] - d.edges[b])));
+        for (std::size_t f = 0; f < frames; ++f) {
+            const std::size_t a = f > cfg.detailFrames ? f - cfg.detailFrames : 0, e = std::min(frames, f + cfg.detailFrames + 1);
+            r.clear(); // the median in time as well: a note's click must not bring the hiss around it back
+            for (std::size_t g = a; g < e; ++g) r.push_back(level[g * nb + b]);
+            const double t = std::clamp((quantile(r, 0.5) - 1.0 - chance) / cfg.detailRange, 0.0, 1.0);
+            d.keep[f * nb + b] = static_cast<float>(t * t * (3.0 - 2.0 * t));
+        }
+    }
+    return d;
+}
+
 std::vector<std::vector<double>> denoiseChannel(const std::vector<double>& x, const NoiseProfile& prof, const NoiseConfig& cfg,
                                                 double strength, const std::vector<const std::vector<double>*>& shadows,
                                                 DenoiseStats* stats) {
@@ -383,8 +423,11 @@ std::vector<std::vector<double>> denoiseChannel(const std::vector<double>& x, co
     if (keep) gains.reserve(prof.frames * bins);
     double sumDb = 0.0;
     std::size_t cells = 0, cut = 0;
+    const DetailMap detail = findQuietDetail(x, prof, cfg); // QUIET DETAIL
+    const std::size_t nb = detail.edges.size() - 1;
     auto out0 = stft::transform(x, cfg.fftSize, cfg.hop, [&](std::size_t f, std::vector<std::complex<double>>& X) {
-        for (std::size_t k = 0; k < bins; ++k) {
+        for (std::size_t k = 0, b = 0; k < bins; ++k) {
+            while (b + 1 < nb && k >= detail.edges[b + 1]) ++b;
             const double lam = prof.lambdaAt(f, k);
             double g = 1.0;
             if (lam > 0.0) {
@@ -392,7 +435,7 @@ std::vector<std::vector<double>> denoiseChannel(const std::vector<double>& x, co
                 const double xi = std::max(xiMin, cfg.ddAlpha * prevA2[k] + (1.0 - cfg.ddAlpha) * std::max(gamma - 1.0, 0.0));
                 const double G = std::max(lsaGain(xi, std::max(gamma, 1e-12)), gMin);
                 prevA2[k] = G * G * gamma;
-                g = 1.0 - w * (1.0 - G);
+                g = 1.0 - w * (1.0 - G) * (1.0 - static_cast<double>(detail.keep[f * nb + b]));
             } else {
                 prevA2[k] = 0.0;
             }

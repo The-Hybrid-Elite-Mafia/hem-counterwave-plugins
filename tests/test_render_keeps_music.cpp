@@ -1,0 +1,215 @@
+// What Render's De-Hum and De-Noise must leave alone, at 25, 50, 75 and 100 %: a bass note held on a mains frequency,
+// and quiet breaths, cymbals, reverb tails and air that lie close to the hiss. 0.5.3 removed both (a held 60 Hz note by
+// 40 dB and more, a breath 3 dB over the hiss by about 7 dB). Real hum and hiss in the same recordings must still go.
+// Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
+#include "core/continuum/Continuum.h"
+#include "core/lab/DegradationLab.h"
+
+#include <cmath>
+#include <complex>
+#include <cstdio>
+#include <cstdlib>
+#include <numbers>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace {
+constexpr double kFs = 48000.0, kTwoPi = 2.0 * std::numbers::pi;
+using Audio = cw::AudioBuffer;
+using Mono = std::vector<double>;
+int failures = 0;
+void check(bool ok, const std::string& what, double value) {
+    std::printf("%s  %s: %.2f\n", ok ? "PASS" : "FAIL", what.c_str(), value);
+    failures += !ok;
+}
+Audio stereo(const Mono& m) { // right side 0.2 dB down, in phase
+    Audio a(2, m.size(), kFs);
+    for (std::size_t i = 0; i < m.size(); ++i) { a.channel(0)[i] = m[i]; a.channel(1)[i] = 0.98 * m[i]; }
+    return a;
+}
+Mono notes(std::size_t n, std::size_t every, std::size_t length) {
+    Mono m(n);
+    const double pitch[] = {146.8, 196.0, 220.0, 293.7};
+    for (std::size_t s = 0, k = 0; s < n; s += every, ++k)
+        for (std::size_t i = 0; i < length && s + i < n; ++i) {
+            const double fade = std::min(1.0, static_cast<double>(length - i) / 2400.0);
+            for (int h = 1; h < 9; ++h)
+                m[s + i] += 0.12 * fade * std::exp(-static_cast<double>(i) / 9000.0) * std::sin(kTwoPi * pitch[k % 4] * h * static_cast<double>(i) / kFs) / h;
+        }
+    return m;
+}
+Mono labSong(std::size_t n) {
+    const auto a = cw::lab::makeCleanStereo(cw::lab::Material::Mix, kFs, static_cast<double>(n) / kFs, 31);
+    Mono m(a.channel(0).begin(), a.channel(0).end());
+    m.resize(n);
+    return m;
+}
+double toneAmp(const Mono& x, double hz) {
+    std::complex<double> s = 0.0;
+    const auto n = static_cast<double>(x.size());
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double p = kTwoPi * static_cast<double>(i);
+        s += x[i] * (0.5 - 0.5 * std::cos(p / n)) * std::polar(1.0, -p * hz / kFs);
+    }
+    return 4.0 * std::abs(s) / n;
+}
+double db(double ratio) { return 20.0 * std::log10(std::max(ratio, 1e-9)); }
+double rms(const Mono& x) {
+    double e = 0.0;
+    for (double v : x) e += v * v;
+    return std::sqrt(e / static_cast<double>(x.size()));
+}
+Audio clean(const Audio& x, const std::string& slot, double knob) { // the settings the Render plugin sends
+    cw::continuum::Settings s;
+    s.strength = 1.0;
+    s.budget = cw::budget::Level::Normal;
+    for (const char* id : {"declip", "declick", "decrackle", "dethump", "hum", "denoise", "dereverb", "defizz", "spectral", "warble", "stereo", "air"})
+        if (slot != id) s.skip.insert(id);
+    s.slotStrength[slot] = knob;
+    auto plan = cw::continuum::analyze(x, s);
+    if (!plan) { std::printf("FAIL  analyze: %s\n", plan.error().c_str()); ++failures; return x; }
+    (void)cw::continuum::approve(*plan, "all");
+    for (const auto& a : plan->actions)
+        if (a.id == slot && !a.approved) { std::printf("      %s: not proposed (%s) %s\n", slot.c_str(), a.abstainReason.c_str(), a.detected.c_str()); return x; }
+    auto r = cw::continuum::execute(x, *plan, s);
+    if (!r) { std::printf("FAIL  execute: %s\n", r.error().c_str()); ++failures; return x; }
+    for (const auto& st : r->stages)
+        if (st.id == slot) std::printf("      %s: %s\n", slot.c_str(), st.status.c_str());
+    return std::move(r->restored);
+}
+
+// ---- held or repeated bass, with and without real hum
+struct Bass { const char* name; bool song; bool repeat; double level; };
+void bass(double hz) {
+    constexpr std::size_t n = 48000 * 12;
+    for (const Bass b : {Bass{"held, simple music", false, false, 0.1}, Bass{"held, full song", true, false, 0.1}, Bass{"held quietly, simple music", false, false, 0.03},
+                         Bass{"held 14 dB under the full song", true, false, -14.0}, Bass{"repeated, full song", true, true, 0.15}}) {
+        Mono m = b.song ? labSong(n) : notes(n, 24000, 24000), line(n);
+        const double level = b.level > 0.0 ? b.level : rms(m) * std::sqrt(2.0 / 1.0664) * std::pow(10.0, b.level / 20.0); // below zero: dB re the music
+        for (std::size_t i = 0; i < n; ++i) {
+            const double env = b.repeat ? std::exp(-static_cast<double>(i % 24000) / 9000.0) : 1.0;
+            for (int h = 1; h <= 4; ++h) line[i] += level * env / (h * h) * std::sin(kTwoPi * hz * h * static_cast<double>(i) / kFs);
+            m[i] += line[i];
+        }
+        const Audio x = stereo(m);
+        for (double knob : {0.25, 0.5, 0.75, 1.0}) {
+            const Audio y = clean(x, "hum", knob);
+            const double change = db(toneAmp(y.channel(0), hz) / toneAmp(x.channel(0), hz));
+            check(change > -0.5, std::to_string(static_cast<int>(hz)) + " Hz bass " + b.name + ", De-Hum " + std::to_string(static_cast<int>(100 * knob)) + " %, change dB (needs over -0.5)", change);
+        }
+    }
+}
+// Not a test, a measurement: a held bass note this far under the song cannot be told from hum.
+void faintBass(double hz) {
+    constexpr std::size_t n = 48000 * 12;
+    for (double under : {14.0, 15.0, 16.0, 17.0, 18.0, 24.0}) {
+        Mono m = labSong(n);
+        const double level = rms(m) * std::sqrt(2.0 / 1.0664) * std::pow(10.0, -under / 20.0);
+        for (std::size_t i = 0; i < n; ++i)
+            for (int h = 1; h <= 4; ++h) m[i] += level / (h * h) * std::sin(kTwoPi * hz * h * static_cast<double>(i) / kFs);
+        const Audio x = stereo(m), y = clean(x, "hum", 1.0);
+        std::printf("      held %.0f Hz bass %.0f dB under the song: %.2f dB\n", hz, under, db(toneAmp(y.channel(0), hz) / toneAmp(x.channel(0), hz)));
+    }
+}
+// Real hum at several levels under a full song: 100 % must take most of it away.
+void hum(double hz) {
+    constexpr std::size_t n = 48000 * 12;
+    for (double under : {18.0, 24.0, 34.0}) {
+            const Mono m = labSong(n);
+            Mono h(n);
+            for (std::size_t i = 0; i < n; ++i)
+                for (int k = 1; k <= 5; ++k) h[i] += std::sin(kTwoPi * hz * k * static_cast<double>(i) / kFs + k) / k;
+            const double g = rms(m) * std::pow(10.0, -under / 20.0) / rms(h);
+            Mono d = m;
+            for (std::size_t i = 0; i < n; ++i) d[i] += g * h[i];
+            const Audio x = stereo(d), y = clean(x, "hum", 1.0);
+            double left = 0.0, was = 0.0;
+            for (std::size_t i = 0; i < n; ++i) { left += std::pow(y.channel(0)[i] - m[i], 2); was += std::pow(d[i] - m[i], 2); }
+            const double change = 10.0 * std::log10(left / was);
+            check(change < -8.0, std::to_string(static_cast<int>(hz)) + " Hz hum " + std::to_string(static_cast<int>(under)) + " dB under " + "the full song" + ", what is left dB (needs under -8)", change);
+        }
+}
+
+// ---- quiet detail next to hiss
+Mono bandNoise(std::size_t n, double lo, double hi, std::mt19937& rng) {
+    std::normal_distribution<double> gauss;
+    Mono x(n);
+    for (double& v : x) v = gauss(rng);
+    for (int pass = 0; pass < 4; ++pass) { // two 12 dB/oct high-passes, two low-passes
+        const bool high = pass < 2;
+        const double f = high ? lo : hi;
+        if (f <= 0.0 || f >= 0.49 * kFs) continue;
+        const double w = kTwoPi * f / kFs, c = std::cos(w), al = std::sin(w) / std::numbers::sqrt2, a0 = 1.0 + al;
+        const double b0 = (high ? 1.0 + c : 1.0 - c) / 2.0 / a0, b1 = (high ? -1.0 - c : 1.0 - c) / a0, a1 = -2.0 * c / a0, a2 = (1.0 - al) / a0;
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (double& v : x) {
+            const double o = b0 * v + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1; x1 = v; y2 = y1; y1 = o; v = o;
+        }
+    }
+    return x;
+}
+void air(double overHissDb) {
+    // A tail falls away under the hiss, and what is under the hiss goes with it: it is allowed to lose more.
+    const double limitDb[] = {-2.0, -2.0, -4.5, -2.0};
+    constexpr std::size_t unit = 72000, n = unit * 12; // a note, then a pause with one quiet detail in it
+    const char* name[] = {"breath", "cymbal", "reverb tail", "air"};
+    const double lo[] = {1000.0, 6000.0, 300.0, 10000.0}, hi[] = {6000.0, 0.0, 4000.0, 0.0};
+    std::mt19937 rng(5);
+    std::normal_distribution<double> gauss;
+    Mono m = notes(n, unit, 24000), hiss(n);
+    for (double& v : hiss) v = 0.003 * gauss(rng);
+    std::vector<Mono> detail(4, Mono(n));
+    for (std::size_t k = 0; k < 4; ++k) {
+        const Mono src = bandNoise(n, lo[k], hi[k], rng);
+        // the hiss in the same band is the yardstick
+        const double top = hi[k] > 0.0 ? hi[k] : 24000.0, bandHiss = 0.003 * std::sqrt((top - lo[k]) / 24000.0);
+        const double g = bandHiss * std::pow(10.0, overHissDb / 20.0) / rms(src);
+        for (std::size_t u = k; u < 12; u += 4)
+            for (std::size_t i = 0; i < 31200; ++i) { // 0.65 s
+                const double t = static_cast<double>(i) / 31200.0;
+                const double env = (k == 1 || k == 2) ? std::min(1.0, t * 60.0) * std::exp(-2.0 * t) : std::sin(std::numbers::pi * t);
+                detail[k][u * unit + 33600 + i] = g * env * src[u * unit + 33600 + i];
+            }
+    }
+    Mono d(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (const auto& q : detail) m[i] += q[i];
+        d[i] = m[i] + hiss[i];
+    }
+    const Audio x = stereo(d);
+    for (double knob : {0.25, 0.5, 0.75, 1.0}) {
+        const Audio y = clean(x, "denoise", knob);
+        const std::string at = " " + std::to_string(static_cast<int>(overHissDb)) + " dB over the hiss, De-Noise " + std::to_string(static_cast<int>(100 * knob)) + " %, change dB";
+        for (std::size_t k = 0; k < 4; ++k) {
+            double dot = 0.0, e = 0.0; // how much of the detail itself is in what was taken away
+            for (std::size_t i = 0; i < n; ++i) { dot += y.channel(0)[i] * detail[k][i] - hiss[i] * detail[k][i]; e += detail[k][i] * detail[k][i]; }
+            check(db(dot / e) > limitDb[k], name[k] + at, db(dot / e));
+        }
+        double q0 = 0.0, q1 = 0.0, e0 = 0.0, e1 = 0.0; // the empty part of every pause: only hiss
+        for (std::size_t i = 0; i < n; ++i) {
+            const std::size_t p = i % unit;
+            if (p > 67200 && p < 69500) { q0 += d[i] * d[i]; q1 += y.channel(0)[i] * y.channel(0)[i]; }
+            e0 += std::pow(d[i] - m[i], 2);
+            e1 += std::pow(y.channel(0)[i] - m[i], 2);
+        }
+        const double quiet = 10.0 * std::log10(q1 / q0), error = 10.0 * std::log10(e1 / e0);
+        if (knob == 1.0) check(quiet < -8.0, "hiss alone, De-Noise 100 %, change dB (needs under -8)", quiet);
+        else std::printf("      hiss alone %.2f dB\n", quiet);
+        check(error < 0.0, "closer to the clean music, dB (needs under 0)", error);
+    }
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    const std::string which = argc > 1 ? argv[1] : "";
+    const double v = argc > 2 ? std::atof(argv[2]) : 0.0;
+    if (which == "bass") bass(v);
+    else if (which == "hum") hum(v);
+    else if (which == "air") air(v);
+    else if (which == "faint") faintBass(v);
+    else { std::printf("usage: bass|hum|faint <Hz>, air <dB over the hiss>\n"); return 2; }
+    std::printf("%s\n", failures ? "FAILED" : "ALL PASSED");
+    return failures ? 1 : 0;
+}

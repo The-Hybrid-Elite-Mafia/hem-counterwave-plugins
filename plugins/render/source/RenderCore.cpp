@@ -599,9 +599,12 @@ void RenderCore::runRender(const Settings& s) {
     snap.planText = cw::continuum::toPlainText(plan) + "\n" + cw::continuum::toPlainText(*res);
     snap.jobMs = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
+    bool heldBack = false; // the steady low tone was too loud to be surely hum
+    for (const auto& st : res->stages) heldBack |= st.id == "hum" && st.status.find("bass note") != std::string::npos;
     char buf[256];
-    std::snprintf(buf, sizeof buf, "Rendered: %d of %d stage(s) kept, change %.1f dB re song, DNA %d/%d%s. Play the clip to hear it.",
-                  kept, proposed, snap.changeDbReSong, snap.dnaPassed, snap.dnaChecks, res->stopped ? " (Continuum stopped early)" : "");
+    std::snprintf(buf, sizeof buf, "Rendered: %d of %d stage(s) kept, change %.1f dB re song, DNA %d/%d%s. %s",
+                  kept, proposed, snap.changeDbReSong, snap.dnaPassed, snap.dnaChecks, res->stopped ? " (Continuum stopped early)" : "",
+                  heldBack ? "De-Hum held back: that low tone may be a bass note." : "Play the clip to hear it.");
     snap.status = buf;
     meters_[0].store(snap.dnaChecks > 0 ? static_cast<float>(snap.dnaPassed) / static_cast<float>(snap.dnaChecks) : 0.0f, std::memory_order_relaxed);
     meters_[1].store(static_cast<float>(std::clamp(1.0 - snap.dnaWorstRatio, 0.0, 1.0)), std::memory_order_relaxed);

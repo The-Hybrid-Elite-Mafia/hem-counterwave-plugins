@@ -2,6 +2,7 @@
 // PLUGIN CHANGES: the "dereverb" (Space Reclaim) slot from app commit fdef8c7 (v1.3.0), marked "SPACE RECLAIM".
 // PLUGIN CHANGES: "MEASURED DEFECT" (plugins 0.5.3): the hum and hiss an engine measured no longer count as music when
 // the Musical DNA and the budget judge its repair; and "SMALLER STEPS": more back-off steps before a repair is dropped.
+// PLUGIN CHANGES: "HUM OR BASS" (plugins 0.5.4): only a hum far under the song counts as a measured defect.
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "core/continuum/Continuum.h"
 
@@ -336,6 +337,25 @@ AudioBuffer steadyPart(const std::string& id, const AudioBuffer& before, const A
     return g;
 }
 
+// HUM OR BASS. A bass note held on 60 Hz, with its harmonics, is a steady mains family like hum is: nothing in the sound
+// tells them apart except how loud they are. Hum sits far under a song; a bass note does not. So the fitted lines count
+// as a measured defect only when they are at least 16 dB under the song on every channel. Louder ones are judged as music,
+// as before 0.5.3, and the stage says so.
+constexpr double kHumUnderSongDb = 16.0;
+constexpr const char* kMaybeBass = "; the steady low tone is loud enough to be a bass note, so it was treated as music";
+bool surelyHum(const AudioBuffer& before, const AudioBuffer& candidate) {
+    for (int c = 0; c < before.channels(); ++c) {
+        double lines = 0.0, song = 0.0;
+        for (std::size_t i = 0; i < before.frames(); ++i) {
+            const double d = before.channel(c)[i] - candidate.channel(c)[i];
+            lines += d * d;
+            song += candidate.channel(c)[i] * candidate.channel(c)[i];
+        }
+        if (lines > song * std::pow(10.0, -kHumUnderSongDb / 10.0)) return false;
+    }
+    return true;
+}
+
 AudioBuffer plus(const AudioBuffer& a, const AudioBuffer& b) {
     AudioBuffer o = a;
     for (int c = 0; c < a.channels(); ++c)
@@ -569,11 +589,11 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
     // A try passes when the Musical DNA is kept AND the cumulative correction budget is not exceeded.
     budget::HzRanges allowed; // per stage: the narrow defect lines it is allowed to remove (hum and steady tones)
     std::optional<AudioBuffer> defect; // MEASURED DEFECT: hum and hiss removed so far, by the stages that were kept
+    bool measured = false; // this stage takes away a steady defect that was measured
     auto judge = [&](const std::string& id, const AudioBuffer& beforeIn, const AudioBuffer& candIn, dna::Verdict& v, budget::StageReport& br) {
-        const bool steady = id == "hum" || id == "denoise";
         std::optional<AudioBuffer> b2, c2;
         if (defect) { b2 = plus(beforeIn, *defect); c2 = plus(candIn, *defect); }
-        if (steady) c2 = plus(c2 ? *c2 : candIn, steadyPart(id, beforeIn, candIn));
+        if (measured) c2 = plus(c2 ? *c2 : candIn, steadyPart(id, beforeIn, candIn));
         const AudioBuffer& before = b2 ? *b2 : beforeIn;
         const AudioBuffer& cand = c2 ? *c2 : candIn;
         v = D.evaluate(cand);
@@ -611,6 +631,8 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
         }
         auto cand = processSlot(a.id, y, *run);
         if (!cand) return std::unexpected(cand.error());
+        const bool maybeBass = a.id == "hum" && !surelyHum(y, *cand); // HUM OR BASS
+        measured = a.id == "denoise" || (a.id == "hum" && !maybeBass);
         const auto w = slotTrajectory(info, run->approved, N, fs, s.strength * slotStrengthOf(s, a.id));
         st.frameWeight = frameMax(w, T, hop);
         allowed.clear();
@@ -640,6 +662,7 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
                 v = vm;
                 br = bm;
                 for (double k : {0.7, 0.5, 0.35, 0.25, 0.18, 0.125, 0.09, 0.0625}) { // SMALLER STEPS (the app stops at 0.25)
+                    if (maybeBass && k < 0.25) break;
                     AudioBuffer b = weighted(y, full, std::vector<double>(N, 1.0), k);
                     dna::Verdict vb;
                     budget::StageReport bb;
@@ -662,6 +685,7 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
             const bool dnaFail = !v.pass;
             st.status = dnaFail ? "rejected: it damaged the music at every strength (" + std::string(v.worstId) + ")"
                                 : "rejected: it went over the correction budget at every strength (" + br.report.worstId + ")";
+            if (maybeBass) st.status += kMaybeBass;
             R.stopped = true;
             R.stopReason = a.id + (dnaFail ? " failed the Musical DNA check" : " went over the correction budget");
             R.stages.push_back(std::move(st));
@@ -673,12 +697,13 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
         if (st.weightScale < 1.0) std::snprintf(b, sizeof b, "kept, protected regions restored, backed off to %.0f%%", 100.0 * st.weightScale);
         else std::snprintf(b, sizeof b, "%s", st.masked ? "kept, protected regions restored" : "kept");
         st.status = b;
+        if (maybeBass) st.status += kMaybeBass;
         std::vector<std::pair<std::string, double>> params{{"events", static_cast<double>(st.eventsAtRun)}, {"strength", s.strength},
                                                            {"back_off", st.weightScale}, {"protected_regions_restored", st.masked ? 1.0 : 0.0}};
         auto added = R.ledger->addStage(a.id, a.name, run->detection.engineId.empty() ? a.id : run->detection.engineId, "continuum-1.0",
                                         a.provenance, params, y, tryOut);
         if (!added) return std::unexpected(added.error());
-        if (a.id == "hum" || a.id == "denoise") { // MEASURED DEFECT
+        if (measured) { // MEASURED DEFECT
             auto part = steadyPart(a.id, y, tryOut);
             defect = defect ? plus(*defect, part) : std::move(part);
         }
