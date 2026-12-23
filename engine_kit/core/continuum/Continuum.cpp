@@ -2,7 +2,7 @@
 // PLUGIN CHANGES: the "dereverb" (Space Reclaim) slot from app commit fdef8c7 (v1.3.0), marked "SPACE RECLAIM".
 // PLUGIN CHANGES: "MEASURED DEFECT" (plugins 0.5.3): the hum and hiss an engine measured no longer count as music when
 // the Musical DNA and the budget judge its repair; and "SMALLER STEPS": more back-off steps before a repair is dropped.
-// PLUGIN CHANGES: "HUM OR BASS" (plugins 0.5.4): only a hum far under the song counts as a measured defect.
+// PLUGIN CHANGES: "HUM OR BASS" (plugins 0.5.4, 0.5.5): a low tone that may be a bass note is left alone, whatever its level.
 // Copyright (c) 2026 Steven Reliford / The Hybrid Elite Mafia. All rights reserved.
 #include "core/continuum/Continuum.h"
 
@@ -17,6 +17,7 @@
 #include "engines/dereverb/Dereverb.h" // SPACE RECLAIM
 #include "engines/denoise/Denoise.h"
 #include "engines/dethump/Dethump.h"
+#include "engines/hum/HumGuard.h"
 #include "engines/hum/HumNull.h"
 #include "engines/stereo/StereoPhase.h"
 #include "engines/warble/Warble.h"
@@ -338,13 +339,14 @@ AudioBuffer steadyPart(const std::string& id, const AudioBuffer& before, const A
     return g;
 }
 
-// HUM OR BASS. A bass note held on 60 Hz, with its harmonics, is a steady mains family like hum is: nothing in the sound
-// tells them apart, except that hum sits far under a song and never rests. So the fitted lines count as a measured
-// defect only when they are at least 16 dB under the song on every channel and never leave a gap. All others are
-// judged as music, as before 0.5.3, and the stage says so. What is left: a bass note more than 16 dB under the song
-// that sounds from the first sample to the last without one gap.
+// HUM OR BASS. A bass note held on 60 Hz, with its harmonics, is a steady mains family like hum is. Loudness does not
+// tell them apart; time does: hum starts with the recording, never rests, never moves in level and goes on in
+// phase after a dropout (HumGuard). What rests, stops, is struck again or moves in level is bass and is left alone. Where the
+// music covers the tone too much to see that, it counts as hum only when it is at least 16 dB under the song and no gap
+// is found. Otherwise it is left alone and the stage says so. What is left: a bass note exactly on a mains frequency that
+// sounds level from the first sample to the last; nothing in the sound tells it from hum.
 constexpr double kHumUnderSongDb = 16.0;
-constexpr const char* kMaybeBass = "; the steady low tone may be a bass note (too loud for hum, or it rests), so it was treated as music";
+constexpr const char* kMaybeBass = "; the steady low tone may be a bass note (it rests, moves in level, or the music covers it), so it was left alone";
 // Long rests: true when a fitted line is missing for 1 s or more in a place quiet enough around it to be sure. Under music
 // hum::longestAbsenceSec finds the short gaps between struck notes but not these.
 bool pauses(const std::vector<double>& x, const std::vector<double>& removed, double fs, double hz) {
@@ -379,7 +381,7 @@ bool pauses(const std::vector<double>& x, const std::vector<double>& removed, do
     }
     return false;
 }
-bool surelyHum(const AudioBuffer& before, const AudioBuffer& candidate, const DetectionResult& lines) {
+bool quietHum(const AudioBuffer& before, const AudioBuffer& candidate, const DetectionResult& lines) {
     for (int c = 0; c < before.channels(); ++c) {
         double power = 0.0, song = 0.0;
         std::vector<double> removed(before.frames());
@@ -402,6 +404,53 @@ bool surelyHum(const AudioBuffer& before, const AudioBuffer& candidate, const De
         if (hum::longestAbsenceSec(before.channel(c), before.sampleRate(), f0->second, members, cfg) >= (members.size() > 1 ? cfg.absentFamilySec : cfg.absentLoneSec)) return false;
     }
     return true;
+}
+
+enum class LowTone { Hum, Bass, Unsure };
+LowTone lowTone(const AudioBuffer& before, const AudioBuffer& candidate, const DetectionResult& lines) {
+    const double fs = before.sampleRate(), seconds = static_cast<double>(before.frames()) / fs;
+    bool unsure = false;
+    for (int c = 0; c < before.channels(); ++c) {
+        std::vector<double> hz;
+        for (const auto& e : lines.events)
+            if (e.channel == c && e.peakScore > 0.0 && e.peakScore < 200.0 && e.kind != "steady-tone-masked") hz.push_back(e.peakScore);
+        if (hz.empty()) continue;
+        std::vector<double> removed(before.frames());
+        for (std::size_t i = 0; i < before.frames(); ++i) removed[i] = before.channel(c)[i] - candidate.channel(c)[i];
+        for (double f : hz)
+            if (pauses(before.channel(c), removed, fs, f)) return LowTone::Bass;
+        // The mains. A bass tuned to concert pitch is at least 1 Hz away from 50, 60, 100 and 120 Hz.
+        double base = 0.0;
+        for (double mains : {50.0, 60.0})
+            for (double f : hz)
+                if (const double h = std::round(f / mains); base == 0.0 && h >= 1.0 && std::abs(f / h - mains) < 0.4) base = f / h;
+        if (base == 0.0) { unsure = true; continue; }
+        hem::hum::HumGuard guard;
+        guard.prepare(fs);
+        guard.setBase(base);
+        guard.setProof(std::min(10.0, 0.6 * seconds));
+        guard.findJumps(true);
+        std::vector<double> jumps; // seconds, each once
+        bool hum = false;
+        const auto step = static_cast<std::size_t>(fs / 5.0);
+        for (std::size_t i = 0; i < before.frames(); ++i) {
+            guard.push(before.channel(c)[i], 0.1);
+            if (i % step != 0) continue;
+            for (double f : hz) {
+                const int h = static_cast<int>(std::lround(f / base));
+                if (h < 1) continue;
+                if (h <= hem::hum::HumGuard::kLines) {
+                    if (guard.line(h) == hem::hum::HumGuard::Verdict::Played) return LowTone::Bass;
+                    if (const double at = guard.lastJump(h); at >= 0.0 && std::ranges::none_of(jumps, [&](double j) { return std::abs(j - at) < 1.5; })) jumps.push_back(at);
+                }
+                hum |= guard.allows(h);
+            }
+        }
+        // New notes start in a new phase. One jump with 10 s of level tone on both sides, or 20 s on one, is an edit in the hum.
+        if (jumps.size() > 1 || (jumps.size() == 1 && std::min(jumps[0], seconds - jumps[0]) < 10.0 && std::max(jumps[0], seconds - jumps[0]) < 20.0)) return LowTone::Bass;
+        unsure |= !hum;
+    }
+    return !unsure || quietHum(before, candidate, lines) ? LowTone::Hum : LowTone::Unsure;
 }
 
 AudioBuffer plus(const AudioBuffer& a, const AudioBuffer& b) {
@@ -679,7 +728,24 @@ std::expected<Result, std::string> execute(const AudioBuffer& x, const Plan& pla
         }
         auto cand = processSlot(a.id, y, *run);
         if (!cand) return std::unexpected(cand.error());
-        const bool maybeBass = a.id == "hum" && !surelyHum(y, *cand, run->approved); // HUM OR BASS
+        const bool maybeBass = a.id == "hum" && lowTone(y, *cand, run->approved) != LowTone::Hum; // HUM OR BASS
+        if (maybeBass) { // the low tone and everything on its harmonics stays; a whine higher up may still go
+            auto& ev = run->approved.events;
+            const auto low = ev;
+            std::erase_if(ev, [&](const DetectedEvent& e) {
+                return e.kind == "hum" || std::ranges::any_of(low, [&](const DetectedEvent& l) {
+                    return l.channel == e.channel && l.peakScore > 0.0 && l.peakScore < 200.0 &&
+                           std::abs(e.peakScore - l.peakScore * std::round(e.peakScore / l.peakScore)) < 1.0;
+                });
+            });
+            if (ev.empty()) {
+                st.status = std::string("left alone") + kMaybeBass;
+                R.stages.push_back(std::move(st));
+                continue;
+            }
+            cand = processSlot(a.id, y, *run);
+            if (!cand) return std::unexpected(cand.error());
+        }
         measured = a.id == "denoise" || (a.id == "hum" && !maybeBass);
         const auto w = slotTrajectory(info, run->approved, N, fs, s.strength * slotStrengthOf(s, a.id));
         st.frameWeight = frameMax(w, T, hop);

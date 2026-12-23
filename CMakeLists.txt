@@ -124,7 +124,7 @@ target_link_libraries(hem_sibilance_core PUBLIC hem_rt)
 target_compile_options(hem_sibilance_core PRIVATE ${HEM_WARNINGS})
 
 add_library(hem_hum_core STATIC plugins/humnull/source/HumCore.cpp)
-target_include_directories(hem_hum_core PUBLIC plugins/humnull/source)
+target_include_directories(hem_hum_core PUBLIC plugins/humnull/source ${CW_DIR})
 target_compile_options(hem_hum_core PRIVATE ${HEM_WARNINGS})
 
 # ---------------------------------------------------------------- tests
@@ -149,7 +149,7 @@ endforeach()
 # ... and what they must leave alone: held bass on a mains frequency, quiet breaths, cymbals, tails and air
 add_executable(render_keeps_music_tests tests/test_render_keeps_music.cpp)
 target_link_libraries(render_keeps_music_tests PRIVATE cw_engines)
-foreach(kept IN ITEMS "bass 60" "bass 100" "bass 120" "hum 50" "hum 60" "rests 60" "rests 120" "air 3" "air 6" "flip")
+foreach(kept IN ITEMS "bass 60" "bass 100" "bass 120" "hum 50" "hum 60" "loud 50" "loud 60" "gap 60" "gap 100" "gap 120" "rests 60" "rests 120" "air 3" "air 6" "flip")
   string(REPLACE " " ";" kept_args "${kept}")
   string(REPLACE " " "_" kept_name "${kept}")
   add_test(NAME render_keeps_music_${kept_name} COMMAND render_keeps_music_tests ${kept_args})

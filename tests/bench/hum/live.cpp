@@ -1,0 +1,8 @@
+#include "HumCore.h"
+#include "probe2.cpp"
+#include <thread>
+#include <mutex>
+int main(int c,char**v){int n=40*48000;struct J{int sg;double f,lv;B*b;bool hum;double r=0,late=0;int low=0;};std::vector<V> songs;for(int s=0;s<4;++s)songs.push_back(song(s,n));std::vector<J> js;for(int sg=0;sg<4;++sg)for(double lv:{-20.,-42.}){for(double f:{60.,100.,120.})for(auto&b:bass)js.push_back({sg,f,lv,&b,false});for(double f:{50.,60.})for(auto&b:hums)js.push_back({sg,f,lv,&b,true});}
+std::atomic<size_t> k{0};std::vector<std::thread> t;for(int q=0;q<4;++q)t.emplace_back([&]{for(size_t i;(i=k++)<js.size();){auto&j=js[i];hem::hum::HumCore C;C.prepare(fs,2);hem::hum::Settings s;s.depth=1;double ee=0,er=0,le=0,lr=0;float a[256],b[256],oa[256],ob[256];double tn[256];for(int p=0;p+256<=n;p+=256){for(int z=0;z<256;++z){double t=(p+z)/fs;tn[z]=std::pow(10,j.lv/20)*j.b->f(t,j.f);a[z]=songs[j.sg][p+z]+tn[z];b[z]=a[z];}const float*ip[]={a,b};float*op[]={oa,ob};C.process(ip,op,2,256,s,false,false);if(p>10*48000)for(int z=0;z<256;++z){double d=oa[z]-double(a[z]);ee+=tn[z]*tn[z];er+=j.hum?std::pow(d+tn[z],2):-d*tn[z];if(p>28*48000){le+=tn[z]*tn[z];lr+=j.hum?std::pow(d+tn[z],2):-d*tn[z];}}}
+ j.low=int(C.fundamentalHz());j.r=j.hum?10*std::log10(er/ee+1e-9):20*std::log10(std::max(1e-3,1-er/ee));j.late=j.hum?10*std::log10(lr/le+1e-9):20*std::log10(std::max(1e-3,1-lr/le));}});for(auto&x:t)x.join();
+for(int sd=0;sd<2;++sd)for(size_t q=0;q<(sd?hums.size():bass.size());++q){B*b=sd?&hums[q]:&bass[q];printf("%-24s",b->n);for(auto&j:js)if(j.b==b){if(j.f==(sd?50:60)&&j.lv==-20)printf(j.sg?" |":"");printf(" %.0f",j.r);if(sd&&std::abs(j.r-j.late)>2)printf("(%.0f)",j.late);if(j.f==(sd?60:120)&&j.lv==-20)printf(" ,");}puts("");}}

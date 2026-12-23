@@ -23,7 +23,7 @@
 // Latency: 0 samples (the model is causal). No allocation, lock or file access in process().
 #pragma once
 
-#include "HumGuard.h"
+#include "engines/hum/HumGuard.h"
 
 #include <array>
 #include <atomic>

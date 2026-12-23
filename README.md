@@ -168,7 +168,7 @@ Controls (all start at zero, so a fresh instance changes nothing):
 | DE-NOISE | Steady hiss removal (MMSE-LSA; abstains when hiss is not confirmed) |
 | DE-CLIP | A-SPADE declipper |
 | DE-CLICK | Impulse Zero declick |
-| DE-HUM | Hum Null (mains hum families, steady whines) |
+| DE-HUM | Hum Null (mains hum families, steady whines). A low tone that rests, is struck again or moves in level is left alone as bass, and so is one it cannot judge; the status line says so |
 | SPECTRAL | The Gentle / Deep cleaning stage (haze, shimmer, sibilance, resonance) |
 | CLEAN MODE | GENTLE or DEEP settings for the spectral stage |
 | RESTORATION DEPTH | Master strength for every module (0 = nothing changes) |
@@ -193,7 +193,7 @@ the Steinberg VST3 validator in extensive mode. Linux and Windows (MSVC, GitHub 
 |---|---|---|---|---|
 | Render | Continuum analyze + approve + execute | Offline render | Bit-identical to the app; lab song SDR 24.1 -> 24.8 dB | Same as the app |
 | Sibilance Zero | Stage 3 sibilance | Streaming STFT | Burst error reduced 0.60 dB app / 0.60 dB plugin; clean material untouched (-300 dB) | Matches |
-| Hum Null | Hum Null | Zero-latency tracking notches | Hum left after 10 s at -35 dB: voice -15.5 app / -14.9 plugin, mix -11.3 / -8.7; at -22 dB up to 9 dB less removed than the app | Works, weaker than the app on loud hum |
+| Hum Null | Hum Null | Zero-latency tracking notches | Listens for 10 s first and leaves alone what rests, stops or moves in level (bass). Hum left after 14 s at -35 dB: voice -15.5 app / -14.8 plugin, mix 50 Hz -11.3 / -0.1 (not sure, left alone), 60 Hz -12.8 / -8.5; at -22 dB up to 10 dB less removed than the app | Works, weaker than the app; a bass held level for over 10 s on a mains frequency cannot be told from hum |
 | Resonance Guard | Stage 4 resonance | Streaming STFT | Whistle removed 2.9/2.9 dB (Gentle), 5.4/5.4 dB (Deep); voice Deep 9.0 app / 8.6 plugin (budget) | Matches |
 | Haze Clean | Stage 2 shimmer / haze | Streaming STFT | Voice 2.41/2.42 dB (Gentle), 4.57/4.59 dB (Deep) | Matches |
 | Declip Live | Stage 5b declip runs (LSAR) | Low-latency block repair | 0 differing samples on 6 lab cases; voice -6 dB SDR 11.6 -> 14.2 dB | Same as the app's stage; A-SPADE (Render) is 3-4 dB better |

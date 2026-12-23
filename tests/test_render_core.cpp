@@ -143,7 +143,7 @@ TEST(render_zero_settings_propose_nothing) {
 // De-Hum cannot tell mains hum from a quiet bass note held through the whole song. When it takes such a tone out the
 // status line has to say so; when there was nothing to take it must not. (0.5.4's first builds said nothing.)
 TEST(render_says_when_it_took_out_a_steady_low_tone) {
-    const auto statusWith = [](double tone) {
+    const auto statusWith = [](double tone, double until = 99.0) {
         cw::AudioBuffer x(2, static_cast<std::size_t>(12 * kFs), kFs);
         std::uint32_t seed = 9;
         for (std::size_t i = 0; i < x.frames(); ++i) {
@@ -153,7 +153,7 @@ TEST(render_says_when_it_took_out_a_steady_low_tone) {
             seed = seed * 1664525u + 1013904223u;
             double v = 0.3 * std::exp(-4.0 * u) * (std::sin(w * f * t) + 0.5 * std::sin(w * 2.0 * f * t)) +
                        0.05 * std::exp(-40.0 * u) * (seed / 2147483648.0 - 1.0);
-            for (int h = 1; h <= 3; ++h) v += tone / h * std::sin(w * 60.0 * h * t);
+            for (int h = 1; h <= 3 && t < until; ++h) v += tone / h * std::sin(w * 60.0 * h * t);
             for (int c = 0; c < 2; ++c) x.channel(c)[i] = v;
         }
         Settings s;
@@ -171,6 +171,8 @@ TEST(render_says_when_it_took_out_a_steady_low_tone) {
         return status;
     };
     CHECK(statusWith(0.004).find("took out a steady low tone") != std::string::npos);
+    CHECK(statusWith(0.05).find("took out a steady low tone") != std::string::npos); // loud steady hum goes as well
+    CHECK(statusWith(0.05, 10.8).find("may be a bass note") != std::string::npos);    // it stops 1.2 s early
     CHECK(statusWith(0.0).find("steady low tone") == std::string::npos);
 }
 

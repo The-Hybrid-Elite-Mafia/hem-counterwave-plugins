@@ -87,7 +87,9 @@ void bass(double hz) {
                          Bass{"held 14 dB under the full song", true, false, -14.0}, Bass{"repeated, full song", true, true, 0.15}}) {
         Mono m = b.song ? labSong(n) : notes(n, 24000, 24000), line(n);
         const double level = b.level > 0.0 ? b.level : rms(m) * std::sqrt(2.0 / 1.0664) * std::pow(10.0, b.level / 20.0); // below zero: dB re the music
-        for (std::size_t i = 0; i < n; ++i) {
+        // Held bass starts and stops 1 s inside the song. One that sounds level from the first sample to the last, exactly on
+        // a mains frequency, is the same thing as hum: see faint.
+        for (std::size_t i = b.repeat ? 0 : 48000; i < (b.repeat ? n : n - 48000); ++i) {
             const double env = b.repeat ? std::exp(-static_cast<double>(i % 24000) / 9000.0) : 1.0;
             for (int h = 1; h <= 4; ++h) line[i] += level * env / (h * h) * std::sin(kTwoPi * hz * h * static_cast<double>(i) / kFs);
             m[i] += line[i];
@@ -100,10 +102,10 @@ void bass(double hz) {
         }
     }
 }
-// Not a test, a measurement: a held bass note this far under the song cannot be told from hum.
+// Not a test, a measurement: a bass note held level through the whole song cannot be told from hum.
 void faintBass(double hz) {
     constexpr std::size_t n = 48000 * 12;
-    for (double under : {14.0, 15.0, 16.0, 17.0, 18.0, 24.0}) {
+    for (double under : {0.0, 6.0, 14.0, 18.0, 24.0}) {
         Mono m = labSong(n);
         const double level = rms(m) * std::sqrt(2.0 / 1.0664) * std::pow(10.0, -under / 20.0);
         for (std::size_t i = 0; i < n; ++i)
@@ -130,6 +132,81 @@ void hum(double hz) {
             // the long song leaves -7.6 dB of 60 Hz hum, in 0.5.3 just the same (one harmonic is not found)
             check(change < (under == 20.0 ? -7.0 : -8.0), std::to_string(static_cast<int>(hz)) + " Hz hum " + std::to_string(static_cast<int>(under)) + " dB under " + "the full song" + ", what is left dB (needs under -8, long song -7)", change);
         }
+}
+
+// A picked melody that does not repeat (exact repeats leave thousands of false lines to look at), with faint hiss.
+Mono melody(std::size_t n) {
+    std::mt19937 rng(3);
+    std::normal_distribution<double> gauss;
+    Mono m(n);
+    double f = 330.0, level = 0.2;
+    for (std::size_t i = 0; i < n; ++i) {
+        const double u = static_cast<double>(i % 24000) / kFs;
+        if (i % 24000 == 0) {
+            f = 220.0 * std::exp2(static_cast<double>(rng() % 200) / 100.0);
+            level = 0.1 + 0.002 * static_cast<double>(rng() % 100);
+        }
+        const double env = level * std::min(1.0, 300.0 * u) * std::exp(-5.0 * u);
+        m[i] = env * (std::sin(kTwoPi * f * u) + 0.4 * std::sin(2.0 * kTwoPi * f * u)) + 1e-4 * gauss(rng);
+    }
+    return m;
+}
+Mono hissOnly(std::size_t n) {
+    std::mt19937 rng(3);
+    std::normal_distribution<double> gauss;
+    Mono m(n);
+    for (double& v : m) v = 1e-4 * gauss(rng);
+    return m;
+}
+// Two long notes with one short gap, the second starting where a new note would. The phase tells it from a cable dropout.
+void gap(double hz) {
+    constexpr std::size_t n = 48000 * 20;
+    for (bool song : {false, true})
+        for (double under : {10.0, 20.0})
+            for (double rest : {0.06, 0.2}) {
+                Mono m = song ? labSong(n) : melody(n);
+                const double level = rms(m) * std::sqrt(2.0 / 1.0664) * std::pow(10.0, -under / 20.0);
+                const auto to = static_cast<std::size_t>(9.0 * kFs), from = to + static_cast<std::size_t>(rest * kFs);
+                for (std::size_t i = 0; i < n; ++i) {
+                    if (i >= to && i < from) continue;
+                    const double t = static_cast<double>(i) / kFs, turn = i < to ? 0.0 : 1.9;
+                    for (int h = 1; h <= 4; ++h) m[i] += level / (h * h) * std::sin(h * (kTwoPi * hz * t + turn));
+                }
+                const Audio x = stereo(m), y = clean(x, "hum", 1.0);
+                const double change = db(toneAmp(y.channel(0), hz) / toneAmp(x.channel(0), hz));
+                char name[160];
+                std::snprintf(name, sizeof name, "%.0f Hz bass %.0f dB under %s, one gap of %.2f s, change dB (needs over -0.5)", hz, under, song ? "the full song" : "a melody", rest);
+                check(change > -0.5, name, change);
+            }
+}
+// Loud steady hum goes, however loud it is, also when a cable dropped out once.
+void loud(double hz) {
+    constexpr std::size_t n = 48000 * 20;
+    for (bool music : {false, true})
+        for (double level : {-24.0, -30.0})
+            for (double drop : {0.0, 0.1, 0.5}) {
+                const Mono m = music ? melody(n) : hissOnly(n);
+                Mono d = m;
+                const auto to = static_cast<std::size_t>(13.0 * kFs), from = to + static_cast<std::size_t>(drop * kFs);
+                for (std::size_t i = 0; i < n; ++i)
+                    if (i < to || i >= from)
+                        for (int k = 1; k <= 5; ++k) d[i] += std::pow(10.0, level / 20.0) * std::sin(kTwoPi * hz * k * static_cast<double>(i) / kFs + k) / k;
+                const Audio x = stereo(d), y = clean(x, "hum", 1.0);
+                double left = 0.0, was = 0.0;
+                for (std::size_t i = 0; i < n; ++i) { left += std::pow(y.channel(0)[i] - m[i], 2); was += std::pow(d[i] - m[i], 2); }
+                char name[160];
+                std::snprintf(name, sizeof name, "%.0f Hz hum at %.0f dBFS %s, dropout %.1f s, what is left dB (needs under -12)", hz, level, music ? "under a melody" : "alone", drop);
+                check(10.0 * std::log10(left / was) < -12.0, name, 10.0 * std::log10(left / was));
+            }
+    // a cut in the recording: the hum goes on in another phase
+    constexpr std::size_t cut = 48000 * 14;
+    Mono m = melody(48000 * 30), d = m;
+    for (std::size_t i = 0; i < d.size(); ++i)
+        for (int k = 1; k <= 5; ++k) d[i] += 0.03 * std::sin(k * (kTwoPi * hz * static_cast<double>(i) / kFs + (i < cut ? 0.0 : 1.9)) + k) / k;
+    const Audio x = stereo(d), y = clean(x, "hum", 1.0);
+    double left = 0.0, was = 0.0;
+    for (std::size_t i = 0; i < d.size(); ++i) { left += std::pow(y.channel(0)[i] - m[i], 2); was += std::pow(d[i] - m[i], 2); }
+    check(10.0 * std::log10(left / was) < -12.0, std::to_string(static_cast<int>(hz)) + " Hz hum under a melody, cut at 14 s of 30, what is left dB (needs under -12)", 10.0 * std::log10(left / was));
 }
 
 // ---- quiet detail next to hiss
@@ -253,8 +330,10 @@ int main(int argc, char** argv) {
     else if (which == "air") air(v);
     else if (which == "faint") faintBass(v);
     else if (which == "rests") rests(v);
+    else if (which == "gap") gap(v);
+    else if (which == "loud") loud(v);
     else if (which == "flip") flip();
-    else { std::printf("usage: bass|hum|faint|rests <Hz>, air <dB over the hiss>, flip\n"); return 2; }
+    else { std::printf("usage: bass|hum|loud|gap|faint|rests <Hz>, air <dB over the hiss>, flip\n"); return 2; }
     std::printf("%s\n", failures ? "FAILED" : "ALL PASSED");
     return failures ? 1 : 0;
 }

@@ -599,8 +599,8 @@ void RenderCore::runRender(const Settings& s) {
     snap.planText = cw::continuum::toPlainText(plan) + "\n" + cw::continuum::toPlainText(*res);
     snap.jobMs = static_cast<std::uint64_t>(
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count());
-    bool heldBack = false; // the steady low tone was too loud to be surely hum
-    bool tookTone = false; // taken out as hum: a quiet bass note held through the whole song cannot be told from it
+    bool heldBack = false; // the steady low tone rests, moves in level, or is covered: it may be a bass note
+    bool tookTone = false; // taken out as hum: a bass note held level through the whole song cannot be told from it
     for (const auto& st : res->stages) {
         if (st.id != "hum") continue;
         const bool maybeBass = st.status.find("bass note") != std::string::npos;
