@@ -35,10 +35,12 @@ public:
     }
     // How long a tone must have been unbroken and level before it counts as hum (10 s, less for a short recording).
     void setProof(double seconds) noexcept { proofSec_ = seconds; }
+    // More unrest than this around the tone hides a note's gaps: not sure, left alone.
+    void setCovered(double unrest) noexcept { covered_ = unrest; }
     // Hum goes on after a dropout in the phase it would have had; a new note starts where it likes. An edit in the hum
     // jumps too, so this proves nothing by itself: Render, which sees the whole song, looks at how many there are and where.
-    // Seconds since the recording began, -1 = none seen so far.
-    void findJumps(bool on) noexcept { findJumps_ = on; }
+    // lastJump: seconds since the recording began, -1 = none seen so far. Live, a dropout starts the proof over; here not.
+    void setWholeSong(bool on) noexcept { wholeSong_ = on; }
     double lastJump(int h) const noexcept { return line_[static_cast<std::size_t>(h - 1)].jump; }
     void reset() noexcept {
         phase_ = energy_ = 0.0;
@@ -100,7 +102,6 @@ public:
 private:
     static constexpr double kBlockSec = 0.025;
     static constexpr int kBlocks = 800; // 20 s
-    static constexpr double kCovered = 0.2;    // more unrest than this around the tone hides a note's gaps: not sure, left alone
     static constexpr double kRememberSec = 120.0; // a line that was played stays music this long after the last sign of it
     struct Line {
         Verdict verdict = Verdict::Listening;
@@ -217,7 +218,8 @@ private:
         outside.finish();
         const double rest = std::max(outside.inLevel + outside.inPhase, 2.0 * all.inPhase); // a gap leaves the phase alone
         const bool oneGap = gaps == 1 && longest <= 28; // forgiven
-        int unbrokenFrom = oneGap ? gapTo : 0;
+        const bool ignoreGap = oneGap && wholeSong_;
+        int unbrokenFrom = oneGap && !ignoreGap ? gapTo : 0;
         int sure = 0; // gaps far deeper than anything the music around does to the tone
         bool rests = false, turned = false;
         for (int k = 0; k < m && outside.used >= 20; ++k)
@@ -233,11 +235,11 @@ private:
                     continue;
                 }
                 sure += deep * deep > 36.0 * rest;
-                if (deep * deep > (run >= 6 ? 16.0 : 36.0) * rest) unbrokenFrom = k + run; // a long gap needs less proof
+                if (!ignoreGap && deep * deep > (run >= 6 ? 16.0 : 36.0) * rest) unbrokenFrom = k + run; // a long gap needs less proof
                 rests |= run > 28 && deep * deep > 16.0 * rest; // 0.7 s: no cable does that
                 k += run;
             }
-        if (findJumps_)
+        if (wholeSong_)
             if (const int k = jumpAt(m, level); k >= 0) l.jump = static_cast<double>(first + k) * kBlockSec;
         const Spread& now = oneGap ? outside : all;
         const double inLevel = now.inLevel, inPhase = now.inPhase, both = inLevel + inPhase;
@@ -251,11 +253,12 @@ private:
         }
         if (l.verdict == Verdict::Played && static_cast<double>(blocks_ - l.playedAt) * kBlockSec < kRememberSec) return;
         const double unbroken = (m - unbrokenFrom) * kBlockSec;
-        l.verdict = both < kCovered && unbroken >= proofSec_ - 0.1 ? Verdict::Hum : Verdict::Listening;
+        l.verdict = both < covered_ && unbroken >= proofSec_ - 0.1 ? Verdict::Hum : Verdict::Listening;
     }
 
     double proofSec_ = 10.0;
-    bool findJumps_ = false;
+    double covered_ = 0.2;
+    bool wholeSong_ = false;
     double fs_ = 48000.0, hz_ = 0.0, phase_ = 0.0, energy_ = 0.0;
     int blockLen_ = 1200, n_ = 0, eval_ = 0;
     std::int64_t blocks_ = 0;

@@ -429,7 +429,19 @@ LowTone lowTone(const AudioBuffer& before, const AudioBuffer& candidate, const D
         guard.prepare(fs);
         guard.setBase(base);
         guard.setProof(std::min(10.0, 0.6 * seconds));
-        guard.findJumps(true);
+        guard.setWholeSong(true);
+        // A loud tone needs a clearer view: there a mistake costs a whole bass line.
+        double power = 0.0, song = 0.0;
+        std::vector<int> members;
+        for (std::size_t i = 0; i < before.frames(); ++i) {
+            power += removed[i] * removed[i];
+            song += candidate.channel(c)[i] * candidate.channel(c)[i];
+        }
+        if (power > song * std::pow(10.0, -kHumUnderSongDb / 10.0)) guard.setCovered(0.04);
+        for (double f : hz) members.push_back(std::max(1, static_cast<int>(std::lround(f / base))));
+        int absences = 0; // hum may drop out once (a cable), notes do it again and again
+        (void)hum::longestAbsenceSec(before.channel(c), fs, base, members, hum::configForRate(fs), &absences);
+        if (absences > 1) return LowTone::Bass;
         std::vector<double> jumps; // seconds, each once
         bool hum = false;
         const auto step = static_cast<std::size_t>(fs / 5.0);

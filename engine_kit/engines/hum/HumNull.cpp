@@ -438,7 +438,8 @@ Baseband toBaseband(const std::vector<double>& x, double sr, double f) {
 
 } // namespace
 
-double longestAbsenceSec(const std::vector<double>& x, double sr, double f1, const std::vector<int>& harmonics, const HumConfig& cfg) {
+double longestAbsenceSec(const std::vector<double>& x, double sr, double f1, const std::vector<int>& harmonics, const HumConfig& cfg, int* howMany) {
+    if (howMany) *howMany = 0; // absences of at least absentFamilySec
     if (harmonics.empty()) return 0.0;
     std::vector<double> fitted;
     (void)subtractLocked(x, sr, f1, harmonics, cfg, &fitted, harmonics.size() > 1);
@@ -458,6 +459,7 @@ double longestAbsenceSec(const std::vector<double>& x, double sr, double f1, con
     for (double v : left) {
         run = v < cfg.absentShare * static_cast<double>(used) ? run + 1 : 0;
         longest = std::max(longest, run);
+        if (howMany && run == static_cast<std::size_t>(std::ceil(cfg.absentFamilySec * rate))) ++*howMany;
     }
     return static_cast<double>(longest) / rate;
 }

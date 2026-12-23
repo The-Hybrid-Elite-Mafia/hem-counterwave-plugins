@@ -103,7 +103,8 @@ std::vector<double> subtractTones(const std::vector<double>& x, double sampleRat
 
 // HELD NOTE: longest stretch (seconds) in which every one of the tones (f1 x harmonics) is gone at the same moment although
 // the removal would still subtract it there. 0 for real hum; a played note leaves gaps.
-double longestAbsenceSec(const std::vector<double>& x, double sampleRate, double f1, const std::vector<int>& harmonics, const HumConfig& cfg);
+double longestAbsenceSec(const std::vector<double>& x, double sampleRate, double f1, const std::vector<int>& harmonics, const HumConfig& cfg,
+                         int* howMany = nullptr);
 
 class HumEngine final : public IEngine {
 public:
