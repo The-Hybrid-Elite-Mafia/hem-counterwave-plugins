@@ -213,7 +213,7 @@ TEST(hum_plugin_default_load_and_bypass_are_the_input) {
 }
 
 TEST(hum_plugin_every_control_reaches_the_engine) {
-    const auto m = makeMaterial(8.0);
+    const auto m = makeMaterial(16.0);
     double base[kNumParams];
     for (int i = 0; i < kNumParams; ++i) base[i] = kDefaults[i];
     base[kParamDepth] = 1.0;
@@ -256,7 +256,7 @@ TEST(hum_plugin_every_control_reaches_the_engine) {
 }
 
 TEST(hum_plugin_meters_and_screen_report_measured_values) {
-    const auto m = makeMaterial(10.0);
+    const auto m = makeMaterial(16.0);
     Host h;
     h.set(kParamDepth, 1.0);
     h.set(kParamWhine, normFromWhineHz(kWhineHz));

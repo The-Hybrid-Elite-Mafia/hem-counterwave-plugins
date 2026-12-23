@@ -17,10 +17,13 @@
 //   only confirmed steady lines are removed            each harmonic is gated by its phase steadiness (app: >= 0.6),
 //   (phase steadiness >= 0.6, presence, isolation)     measured as |long-term phasor| / mean |short-term phasor|
 //   lone steady tones (whine) subtracted one by one     WHINE FILTER: one extra tracked tone at the knob frequency
+//   (whole song seen: a bass note rests or stops)      HumGuard: only what has stayed unbroken and level for 10 s is taken
 //   strength                                          HUM DEPTH (0 % = output is the input, bit for bit)
 //
 // Latency: 0 samples (the model is causal). No allocation, lock or file access in process().
 #pragma once
+
+#include "HumGuard.h"
 
 #include <array>
 #include <atomic>
@@ -69,6 +72,9 @@ public:
     float whineHzNow() const noexcept { return whineHzOut_.load(std::memory_order_relaxed); }
     int lockedHarmonics() const noexcept { return locked_.load(std::memory_order_relaxed); }
     float harmonicDb(int h) const noexcept { return harmDb_[static_cast<std::size_t>(h)].load(std::memory_order_relaxed); } // 1..16
+    // What the guard says about the low tone: it is still listening, it is hum, or it moves like a bass note.
+    enum class Low { Listening = 0, Hum = 1, Bass = 2 };
+    Low lowTone() const noexcept { return static_cast<Low>(low_.load(std::memory_order_relaxed)); }
     bool harmonicGated(int h) const noexcept { return harmOn_[static_cast<std::size_t>(h)].load(std::memory_order_relaxed); }
 
     // Copies the latest input and output samples (mono mix) for the display; any thread.
@@ -102,6 +108,9 @@ private:
     double autoTime_ = 0.0;
     bool familyOn_ = false;
     int autoChoice_ = -1;
+    // hum or bass: one guard per mains family (50 / 60 Hz); both listen in AUTO
+    std::array<HumGuard, 2> guard_{};
+    std::array<double, kMaxHarmonics + 2> allow_{}, allowCur_{}; // 0 = left alone, 1 = may be taken out
     // housekeeping
     int ctlCounter_ = 0;
     int ctlEvery_ = 480;
@@ -112,7 +121,7 @@ private:
     std::atomic<std::uint32_t> scopePos_{0};
     // meters
     std::atomic<float> inPeakDb_{-120.0f}, reductionDb_{-120.0f}, f0Out_{0.0f}, whineDb_{-120.0f}, whineHzOut_{0.0f};
-    std::atomic<int> locked_{0};
+    std::atomic<int> locked_{0}, low_{0};
     std::array<std::atomic<float>, kMaxHarmonics + 1> harmDb_{};
     std::array<std::atomic<bool>, kMaxHarmonics + 1> harmOn_{};
 };

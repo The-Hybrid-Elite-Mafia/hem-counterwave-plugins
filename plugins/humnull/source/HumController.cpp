@@ -34,6 +34,7 @@ void DisplayData::fromFloats(const float* f) {
     sampleRate = t[3];
     locked = static_cast<int>(t[4]);
     removedDb = t[5];
+    lowTone = static_cast<int>(t[6]);
     valid = true;
 }
 

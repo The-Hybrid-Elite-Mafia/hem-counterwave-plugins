@@ -181,13 +181,12 @@ TEST(hum_default_bypass_listen_exact) {
 }
 
 TEST(hum_matches_app_on_lab_music) {
-    // 30 s clips; the live model is judged after 10 s (DECAY / SMOOTH 4 s needs a few time constants to settle),
-    // the app over the same span.
+    // 30 s clips, judged after 14 s, the app over the same span: 10 s of listening (hum or bass?), then 1 s to fade in.
     for (double levelDb : {-35.0, -22.0})
         for (double f0 : {50.0, 60.0})
             for (auto m : {cw::lab::Material::HarmonicVoice, cw::lab::Material::Mix}) {
                 auto k = makeCase(m, f0, levelDb, 30.0, f0 == 50.0 ? 11 : 12);
-                const std::size_t from = static_cast<std::size_t>(10.0 * kFs);
+                const std::size_t from = static_cast<std::size_t>(14.0 * kFs);
                 double appF0 = 0.0;
                 const auto app = runApp(k.dirty, &appF0);
                 HumCore core;
@@ -196,13 +195,15 @@ TEST(hum_matches_app_on_lab_music) {
                 const double eh = energyFrom(k.hum, from, 2);
                 const double appLeft = db(errFrom(app, k.clean, from) / eh);
                 const double liveLeft = db(errFrom(r.out, k.clean, from) / eh);
-                INFO("%-15s %.0f Hz hum at %.0f dB: hum left after 10 s - app %.1f dB (f0 %.3f), live %.1f dB (AUTO chose %.0f Hz, "
+                INFO("%-15s %.0f Hz hum at %.0f dB: hum left after 14 s - app %.1f dB (f0 %.3f), live %.1f dB (AUTO chose %.0f Hz, "
                      "tracked %.3f Hz, %d harmonics locked); allocations %llu",
                      cw::lab::toString(m), f0, levelDb, appLeft, appF0, liveLeft, core.fundamentalHz() > 55.0 ? 60.0 : core.fundamentalHz() > 0.0 ? 50.0 : 0.0,
                      static_cast<double>(core.fundamentalHz()), core.lockedHarmonics(), static_cast<unsigned long long>(r.allocs));
                 CHECK(r.allocs == 0);
                 CHECK(std::abs(core.fundamentalHz() - f0) < 0.1);
-                CHECK(liveLeft < (m == cw::lab::Material::Mix ? -8.0 : -12.0)); // the app test's own whole-hum bars
+                // The app test's own whole-hum bars. Hum 35 dB under a busy mix may be left alone: there a note's gaps
+                // could not be seen either.
+                CHECK(liveLeft < (m == cw::lab::Material::HarmonicVoice ? -12.0 : levelDb < -30.0 ? 0.5 : -8.0));
             }
 }
 
@@ -225,6 +226,64 @@ TEST(hum_leaves_clean_music_alone) {
             CHECK(ch < -40.0);
         }
     }
+}
+
+// A song without hum loses no bass, at HUM DEPTH 100 %, base AUTO. Up to 0.5.4 a held or repeated note on 60 / 100 / 120 Hz
+// lost 9 to 36 dB in these cases.
+TEST(hum_keeps_bass_notes) {
+    struct Style { const char* name; double every, length, decay; };
+    const Style styles[] = {{"held from 1 s", 100.0, 99.0, 0.0}, {"8 s notes, 0.2 s gaps", 8.2, 8.0, 0.0}, {"3 s notes, 0.05 s gaps", 3.05, 3.0, 0.0},
+                            {"808 ringing into the next", 2.0, 2.0, 0.8}, {"808, long tail", 4.0, 4.0, 2.0}};
+    const auto song = cw::lab::makeCleanStereo(cw::lab::Material::Mix, kFs, 30.0, 31);
+    for (const auto& b : styles)
+        for (double hz : {60.0, 100.0, 120.0}) {
+            auto x = song;
+            std::vector<double> note(x.frames());
+            for (std::size_t i = 0; i < note.size(); ++i) {
+                const double t = static_cast<double>(i) / kFs - (b.every > 50.0 ? 1.0 : 0.0), u = std::fmod(t, b.every);
+                if (t < 0.0 || u >= b.length) continue;
+                const double env = std::min({1.0, 200.0 * u, 200.0 * (b.length - u)}) * (b.decay > 0.0 ? std::exp(-u / b.decay) : 1.0);
+                for (int h = 1; h <= 4; ++h) note[i] += 0.1 * env * std::sin(kTwoPi * hz * h * u) / (h * h);
+            }
+            for (int c = 0; c < 2; ++c)
+                for (std::size_t i = 0; i < note.size(); ++i) x.channel(c)[i] += note[i];
+            x = toFloat(x);
+            HumCore core;
+            core.prepare(kFs, 2);
+            const auto r = stream(core, x, live());
+            double kept = 0.0, all = 0.0, clicks = 0.0;
+            for (std::size_t i = static_cast<std::size_t>(10.0 * kFs); i < note.size(); ++i) {
+                const double taken = x.channel(0)[i] - r.out.channel(0)[i];
+                kept += (note[i] - taken) * note[i];
+                all += note[i] * note[i];
+                clicks = std::max(clicks, std::abs(taken - (x.channel(0)[i - 1] - r.out.channel(0)[i - 1])));
+            }
+            const double change = 20.0 * std::log10(std::max(kept / all, 1e-6));
+            INFO("%3.0f Hz bass, %-26s change after 10 s %.2f dB, largest step in what is taken %.5f, state %d", hz, b.name, change, clicks, static_cast<int>(core.lowTone()));
+            CHECK(change > -0.5);
+            CHECK(r.allocs == 0);
+        }
+}
+
+// Real hum with one short dropout (a cable, an edit) is still hum.
+TEST(hum_goes_on_after_a_dropout) {
+    for (double hz : {50.0, 60.0})
+        for (double gap : {0.0, 0.1, 0.5}) {
+            auto k = makeCase(cw::lab::Material::HarmonicVoice, hz, -22.0, 36.0, 12);
+            for (std::size_t i = static_cast<std::size_t>(14.0 * kFs); i < static_cast<std::size_t>((14.0 + gap) * kFs); ++i) {
+                for (int c = 0; c < 2; ++c) k.dirty.channel(c)[i] -= k.hum[i];
+                k.hum[i] = 0.0;
+            }
+            k.dirty = toFloat(k.dirty);
+            HumCore core;
+            core.prepare(kFs, 2);
+            const auto r = stream(core, k.dirty, live());
+            const std::size_t from = static_cast<std::size_t>(28.0 * kFs);
+            const double left = db(errFrom(r.out, k.clean, from) / energyFrom(k.hum, from, 2));
+            INFO("%.0f Hz hum, dropout %.1f s at 14 s: left after 28 s %.1f dB, state %d", hz, gap, left, static_cast<int>(core.lowTone()));
+            CHECK(left < -12.0);
+            CHECK(core.lowTone() == HumCore::Low::Hum);
+        }
 }
 
 TEST(hum_whine_is_nulled) {
@@ -252,7 +311,7 @@ TEST(hum_whine_is_nulled) {
 }
 
 TEST(hum_every_control_changes_the_output) {
-    auto k = makeCase(cw::lab::Material::Mix, 60.0, -22.0, 12.0, 12);
+    auto k = makeCase(cw::lab::Material::Mix, 60.0, -22.0, 16.0, 12);
     // add a 9 kHz whine so WHINE FILTER has something to act on
     for (int c = 0; c < 2; ++c)
         for (std::size_t t = 0; t < k.dirty.frames(); ++t) k.dirty.channel(c)[t] += 0.002 * std::sin(kTwoPi * 9000.0 * static_cast<double>(t) / kFs);

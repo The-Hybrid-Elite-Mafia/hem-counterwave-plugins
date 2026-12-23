@@ -347,7 +347,7 @@ HumPanel HumPanel::build(const PanelData& data, IControlListener* listener) {
     constexpr int kFrames = 128;
     struct K { ParamID id; L::Rect r; const char* tip; };
     for (const K& k : {K{kParamBase, L::kKnobBase, "BASE FREQ: 50 Hz, 60 Hz, or AUTO (finds whichever mains family is steadily present)"},
-                       K{kParamDepth, L::kKnobDepth, "HUM DEPTH: how much of the modelled hum is subtracted. 0 = nothing changes (default)"},
+                       K{kParamDepth, L::kKnobDepth, "HUM DEPTH: how much of the modelled hum is subtracted. 0 = nothing changes (default). Starts after 10 s of unbroken, level hum; a tone that rests or moves in level is left alone"},
                        K{kParamHarmonics, L::kKnobHarmonics, "HARMONICS: how many hum lines (fundamental and its multiples) are modelled, 1 to 16"},
                        K{kParamWhine, L::kKnobWhine, "WHINE FILTER: OFF, or the frequency of one steady whine tone (1 to 20 kHz; old TVs and monitors near 15.7 kHz)"},
                        K{kParamBandwidth, L::kKnobBandwidth, "BANDWIDTH: how far the fundamental may drift and still be followed (+-0.05 to +-1 Hz)"},
@@ -412,6 +412,10 @@ void HumPanel::refresh(const PanelData& data) {
         char b[128];
         if (bypass) std::snprintf(b, sizeof b, "BYPASSED");
         else if (!active) std::snprintf(b, sizeof b, "HUM DEPTH 0 %%: NOTHING IS CHANGED");
+        else if (d.valid && d.f0 > 0.0 && d.lowTone == 2)
+            std::snprintf(b, sizeof b, "THE %.0f Hz TONE MOVES LIKE A BASS NOTE: LEFT ALONE", d.f0);
+        else if (d.valid && d.f0 > 0.0 && d.lowTone == 0)
+            std::snprintf(b, sizeof b, "%.0f Hz TONE: NOT SURE IT IS HUM, LEFT ALONE%s", d.f0, lock ? "   MODEL FROZEN" : "");
         else if (d.valid && d.f0 > 0.0)
             std::snprintf(b, sizeof b, "LOCKED %d OF %d LINES ON %.2f Hz%s%s", d.locked, harmonics, d.f0, lock ? "   MODEL FROZEN" : "",
                           data.param(kParamListen) > 0.5 ? "   LISTENING TO THE HUM" : "");
@@ -424,6 +428,8 @@ void HumPanel::refresh(const PanelData& data) {
         if (whineHz > 0.0)
             std::snprintf(b, sizeof b, "Latency 0 samples.  Whine filter %.0f Hz%s.", whineHz,
                           d.valid && d.whineDb > -119.0 ? (" locked at " + std::to_string(static_cast<int>(std::lround(d.whineDb))) + " dB RMS").c_str() : ", not locked");
+        else if (active && d.valid && d.lowTone == 1)
+            std::snprintf(b, sizeof b, "Takes out a tone held level for 10 s. A bass held that long looks the same: check LISTEN.");
         else std::snprintf(b, sizeof b, "Latency 0 samples.  Whine filter off.");
         bottom = b;
     }

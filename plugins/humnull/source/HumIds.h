@@ -89,7 +89,7 @@ inline Settings settingsFromNorm(const double* p) {
 // Display sent from the processor to the editor (UI thread only, IMessage)
 inline constexpr int kDisplayBands = 240;          // log bands 20 Hz .. 20 kHz
 inline constexpr double kDisplayLoHz = 20.0, kDisplayHiHz = 20000.0;
-inline constexpr int kDisplayFloats = 2 * kDisplayBands + 2 * kMaxHarm + 6;
+inline constexpr int kDisplayFloats = 2 * kDisplayBands + 2 * kMaxHarm + 7;
 inline constexpr const char* kMsgDisplayRequest = "HEMHumDispReq";
 inline constexpr const char* kMsgDisplay = "HEMHumDisp";
 

@@ -184,6 +184,7 @@ void HumProcessor::makeDisplay(float* o) {
     t[3] = static_cast<float>(sampleRate_);
     t[4] = static_cast<float>(core_->lockedHarmonics());
     t[5] = core_->reductionDb();
+    t[6] = static_cast<float>(core_->lowTone());
 }
 
 tresult PLUGIN_API HumProcessor::setState(IBStream* state) {

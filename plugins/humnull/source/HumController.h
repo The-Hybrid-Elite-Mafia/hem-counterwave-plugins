@@ -17,6 +17,7 @@ struct DisplayData {
     std::array<bool, kMaxHarm> harmOn{};
     double f0 = 0.0, whineHz = 0.0, whineDb = -120.0, sampleRate = 48000.0, removedDb = -120.0;
     int locked = 0;
+    int lowTone = 0; // HumCore::Low: 0 not sure yet, 1 hum, 2 moves like a bass note
     bool valid = false;
     void fromFloats(const float* f);
 };

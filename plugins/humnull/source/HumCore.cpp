@@ -38,6 +38,10 @@ void HumCore::prepare(double sampleRate, int channels) {
     longAvg_.assign(n, {});
     shortAvg_.assign(n, {});
     magAvg_.assign(n, 0.0);
+    guard_[0].prepare(fs_);
+    guard_[1].prepare(fs_);
+    guard_[0].setBase(50.0);
+    guard_[1].setBase(60.0);
     ctlEvery_ = std::max(1, static_cast<int>(std::lround(fs_ / 100.0))); // control step every 10 ms
     scopeIn_ = std::vector<std::atomic<float>>(kSpecPoints);
     scopeOut_ = std::vector<std::atomic<float>>(kSpecPoints);
@@ -52,6 +56,9 @@ void HumCore::reset() noexcept {
     gate_.fill(0.0);
     gateCur_.fill(0.0);
     steady_.fill(0.0);
+    allow_.fill(0.0);
+    allowCur_.fill(0.0);
+    for (auto& q : guard_) q.reset();
     familyOn_ = false;
     prevPh_.fill({});
     probe_ = {};
@@ -74,6 +81,7 @@ void HumCore::reset() noexcept {
     whineDb_.store(-120.0f);
     whineHzOut_.store(0.0f);
     locked_.store(0);
+    low_.store(0);
     reductionDb_.store(-120.0f);
 }
 
@@ -125,6 +133,7 @@ void HumCore::updateLock(const Settings& s, double dtSec) noexcept {
     }
     double low = 0.0;
     for (int h = 1; h <= std::min(3, H); ++h) low = std::max(low, steady_[static_cast<std::size_t>(h)]);
+    const auto& guard = guard_[nominal_ == 50.0 ? 0 : 1];
     familyOn_ = familyOn_ ? low >= s.minSteadiness - 0.1 : low >= s.minSteadiness;
     for (int h = 1; h <= kWhine; ++h) {
         const bool active = h == kWhine ? s.whineHz > 0.0 : (nominal_ > 0.0 && familyOn_ && h <= H && h * fam_.freq < 0.45 * fs_);
@@ -132,17 +141,22 @@ void HumCore::updateLock(const Settings& s, double dtSec) noexcept {
         for (int c = 0; c < ch_; ++c) L += longAvg_[static_cast<std::size_t>(c) * K + static_cast<std::size_t>(h)];
         const double need = (h <= 3 || h == kWhine) ? s.minSteadiness : s.memberSteadiness;
         const double target = active ? smoothstep(steady_[static_cast<std::size_t>(h)], need - 0.1, need + 0.1) : 0.0;
-        if (!s.nullLock) gate_[static_cast<std::size_t>(h)] = target; // per-sample ramp is applied in process()
+        if (!s.nullLock) {
+            gate_[static_cast<std::size_t>(h)] = target; // per-sample ramp is applied in process()
+            allow_[static_cast<std::size_t>(h)] = h == kWhine || (nominal_ > 0.0 && guard.allows(h)) ? 1.0 : 0.0;
+        }
+        const bool taken = active && target > 0.5 && allow_[static_cast<std::size_t>(h)] > 0.5;
         const double amp = std::abs(L) / ch_ / std::sqrt(2.0);
         if (h <= kMaxHarmonics) {
             harmDb_[static_cast<std::size_t>(h)].store(static_cast<float>(20.0 * std::log10(amp + 1e-9)), std::memory_order_relaxed);
-            harmOn_[static_cast<std::size_t>(h)].store(active && target > 0.5, std::memory_order_relaxed);
-            locked += active && target > 0.5;
+            harmOn_[static_cast<std::size_t>(h)].store(taken, std::memory_order_relaxed);
+            locked += taken;
         } else {
             whineDb_.store(static_cast<float>(active && target > 0.5 ? 20.0 * std::log10(amp + 1e-9) : -120.0), std::memory_order_relaxed);
         }
     }
     locked_.store(locked, std::memory_order_relaxed);
+    low_.store(static_cast<int>(locked > 0 ? Low::Hum : nominal_ > 0.0 && familyOn_ && guard.played() ? Low::Bass : Low::Listening), std::memory_order_relaxed);
     // frequency lock (phase-locked loop): the long phasors rotate at the frequency error
     if (!s.nullLock) {
         auto pll = [&](Osc& o, int hFrom, int hTo, double centre, double range) {
@@ -210,6 +224,8 @@ void HumCore::process(const float* const* in, float* const* out, int channels, i
     const double aE = 1.0 / (0.3 * fs_);
     const double gateStep = 1.0 / static_cast<double>(ctlEvery_);
     const bool freeze = s.nullLock;
+    const double openStep = 1.0 / fs_, closeStep = 1.0 / (0.03 * fs_); // in over 1 s, out within 30 ms
+    const double range = std::clamp(s.rangeHz, 0.0, 2.0);
     const bool useWhine = s.whineHz > 0.0 && s.whineHz < 0.45 * fs_;
     std::array<std::complex<double>, kMaxHarmonics + 2> z{};
     std::array<double, kMaxHarmonics + 2> g{};
@@ -233,12 +249,17 @@ void HumCore::process(const float* const* in, float* const* out, int channels, i
         for (int h = 1; h <= kWhine; ++h) {
             double& gc = gateCur_[static_cast<std::size_t>(h)];
             gc += std::clamp(gate_[static_cast<std::size_t>(h)] - gc, -gateStep, gateStep);
-            g[static_cast<std::size_t>(h)] = gc;
+            double& ac = allowCur_[static_cast<std::size_t>(h)];
+            ac += std::clamp(allow_[static_cast<std::size_t>(h)] - ac, -closeStep, openStep);
+            g[static_cast<std::size_t>(h)] = gc * ac;
         }
         // AUTO probes on the mono input
         double mono = 0.0;
         for (int c = 0; c < ch; ++c) mono += static_cast<double>(in[c][i]);
         mono /= ch;
+        const std::complex<double> both(static_cast<double>(in[0][i]), ch > 1 ? static_cast<double>(in[1][i]) : 0.0);
+        if (s.base != Base::Hz60) guard_[0].push(both, range);
+        if (s.base != Base::Hz50) guard_[1].push(both, range);
         if (s.base == Base::Auto) {
             for (int fam = 0; fam < 2; ++fam) {
                 auto& p = probe_[static_cast<std::size_t>(fam)];
